@@ -11,15 +11,29 @@
 **Shim mode (default):** the browser tests replace Three.js with `tests/browser/three_shim.js` when no CDN is reachable. DOM/CSS/JS/logic are real; 3D rendering, picking and GPU memory are **not** exercised.
 Run with `--real-cdn` on a networked machine for the real engine. **Still required externally:** run `import_molecule.py` inside Blender; test with real RCSB fixtures.
 
-## v1.9 layout
+## v2.0 layout
 ```
-laura-viewer.html    viewer (project root: viewer_parity reads it)
-src/core/            pure logic (parsers, analysis, labs' cores, layout2d.mjs = 2D structure diagrams)
+index.html           the page: markup only (open it directly, or use Run LAURA.bat)
+css/                 9 stylesheets, loaded in a fixed order (later rules override earlier ones)
+js/                  the application: classic scripts in a fixed load order (see docs/ARCHITECTURE.md)
+  foundation/        constants, the molecule library, Core (parsers, bonds, analysis)
+  viewer/            three.js scene, display options, build(), labels, picking, chains
+  app/ tools/ ui/    loading, session, imports, export | analysis dialogs, 2D view, compare, help | panels, header, lightbox
+  main.js            wiring and START-UP (loaded last)
+  generated/         hydrogens.js, lonepairs.js, layout2d.js, labs.js: BUILT from src/ by tools/build_viewer.mjs (do not edit)
+src/core/            pure logic (parsers, analysis, labs' cores, layout2d.mjs = 2D structure diagrams, hydrogens.mjs = valence-based H placement, lonepairs.mjs = lone-pair counts and directions)
 src/labs/            lab UIs: mirror, bond rotation (+ energy panel), sugar, chair, electron
-tests/               *.test.mjs (npm test), fixtures/, browser/ (Playwright), blender_mock_check.py, perf_import.py
-tools/               make_fixtures.mjs, fetch_real_fixtures.sh
-docs/                VERSION-1.4 to 1.7, MERGE_NOTES, readme updates, archive/
+tests/               *.test.mjs (npm test), helpers/, fixtures/, browser/ (Playwright), blender_mock_check.py, perf_import.py
+tools/               build_viewer.mjs, make_fixtures.mjs, fetch_real_fixtures.sh
+docs/                ARCHITECTURE.md, VERSION-*.md, MERGE_NOTES, readme updates, archive/
 ```
-The labs are ES modules, so open the page through a server (`Run LAURA.bat`). For the browser suite: run `python3 -m http.server 8799` in the project root, then `LAURA_URL=http://127.0.0.1:8799/laura-viewer.html python3 tests/browser/run_browser_tests.py`.
+After editing `src/core/hydrogens.mjs`, `src/core/layout2d.mjs` or anything in `src/labs/`, run `npm run build` (`node tools/build_viewer.mjs`); `npm test` fails if a generated file is stale.
+There is no bundler: `index.html` loads plain classic scripts, so it also works when opened from disk (file://). For the browser suite: `python3 tests/browser/run_browser_tests.py` (defaults to `file://` of `index.html`), or run `python3 -m http.server 8799` in the project root and set `LAURA_URL=http://127.0.0.1:8799/index.html`.
 
 2D view: a generated structure diagram (rings as regular polygons, fused rings, zigzag chains, substituents outward; no stereochemistry; bridged/spiro systems and >80 heavy atoms fall back to the flat projection). The page's inlined copy of `layout2d.mjs` is checked by `tests/layout2d.test.mjs`.
+
+Hydrogens (v2.0): hidden by default; **Show hydrogens** (Display Options), the H button and the H key show them as bonded spheres in 3D and as bonded H atoms in 2D (hidden, 2D writes OH, NH₂, NH₃⁺ on the atom). Hiding never removes them from the structure. **Element labels** (on by default) write the element symbol on each atom sphere, sized to the sphere and decluttered. `tests/library.test.mjs` checks the hydrogen count and connectivity of all 43 built-in molecules.
+
+Viewer controls (v2.0): the details panel starts closed; the panel icon at the top right of the viewer opens and closes it. The view button at the top left toggles Ball and stick / Chains (the only two views). Element labels are drawn per atom with `transform` and debounced so they do not flicker while rotating.
+
+Lone pairs (v2.0): **Show lone pairs** (Display Options, off by default) draws lone electron pairs in Ball and stick view as translucent purple lobes with two electron dots; they are not atoms. Counts come from valence (water O 2, ammonia N 1, carbonyl O 2, amine N 1), directions from the real geometry (tetrahedral, in-plane for C=O and pyridine N, perpendicular to the plane for aniline/amide N), and atoms that look short of bonds are skipped rather than guessed. `tests/lonepairs.test.mjs` checks every built-in molecule against its Lewis structure.
