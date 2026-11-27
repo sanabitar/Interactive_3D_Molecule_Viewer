@@ -13,9 +13,9 @@ function makeBS(A,bonds,orders,adj,off,R,br){const out=[],o=new THREE.Object3D()
   for(const[i,j,f,rs]of seg){const a=A[i],b=A[j],p=new THREE.Vector3(a.x+off[0]+f[0],a.y+off[1]+f[1],a.z+off[2]+f[2]),q=new THREE.Vector3(b.x+off[0]+f[0],b.y+off[1]+f[1],b.z+off[2]+f[2]),d=q.clone().sub(p),L=d.length(),mid=p.clone().add(q).multiplyScalar(.5);o.quaternion.setFromUnitVectors(up,d.normalize());o.scale.set(br*rs,L/2,br*rs);
    o.position.copy(p.clone().add(mid).multiplyScalar(.5));o.updateMatrix();cm.setMatrixAt(n,o.matrix);cm.setColorAt(n++,c.setHex(cpk(a.el)));o.position.copy(mid.clone().add(q).multiplyScalar(.5));o.updateMatrix();cm.setMatrixAt(n,o.matrix);cm.setColorAt(n++,c.setHex(cpk(b.el)))}out.push(cm)}
  return out}
-function ovSide(atoms,bonds,nameA,nameB){ovClear();const orders=Core.assignBondOrdersDetailed(atoms,bonds).orders,adj=atoms.map(()=>[]);bonds.forEach(([i,j])=>{adj[i].push(j);adj[j].push(i)});
+function ovSide(atoms,bonds,nameA,nameB){ovClear();const orders=Core.kekuleOrders(atoms,bonds,Core.assignBondOrdersDetailed(atoms,bonds).orders),adj=atoms.map(()=>[]);bonds.forEach(([i,j])=>{adj[i].push(j);adj[j].push(i)});
  const c=new THREE.Vector3();atoms.forEach(a=>c.add(new THREE.Vector3(a.x,a.y,a.z)));c.multiplyScalar(1/atoms.length);const rb=maxOf(atoms,a=>Math.hypot(a.x-c.x,a.y-c.y,a.z-c.z),2),Dx=rad+rb+4;ovg.position.set(0,0,0);
- const st='bs',R={bs:a=>vdw(a.el)*.25}[st],br={bs:.1}[st];
+ const st='bs',R={bs:atomRadiusFn('bs')}[st],br={bs:.1}[st];
  makeBS(atoms,bonds,orders,adj,[Dx-c.x,-c.y,-c.z],R,br).forEach(m=>ovg.add(m));
  cmpTags=[{p:[0,rad*.9+1,0],text:'A · '+dn(nameA).slice(0,30),off:4},{p:[Dx,rb*.9+1,0],text:'B · '+dn(nameB).slice(0,30),off:4}];refreshLabels();
  const r0=rad;rad=Dx+rb;fit();rad=r0;cam.position.x+=Dx/2;if(ctl){ctl.target.x=Dx/2;ctl.update()}}

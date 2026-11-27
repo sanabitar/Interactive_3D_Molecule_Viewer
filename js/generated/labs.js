@@ -2,6 +2,21 @@
 // Rebuild with: node tools/build_viewer.mjs
 (function(){try{
 const __M={};
+__M['radii']=(()=>{
+// Atomic radii. vdW: Bondi (1964) with Mantina et al. (2009) values for the main-group elements and Alvarez (2013) for the transition metals.
+// Covalent: Cordero et al. (2008), single-bond radii. Both in angstroms. X is LAURA's pseudo-atom (coarse-grained models), not an element.
+const VDW_RADII={H:1.2,He:1.4,Li:1.82,Be:1.53,B:1.92,C:1.7,N:1.55,O:1.52,F:1.47,Ne:1.54,Na:2.27,Mg:1.73,Al:1.84,Si:2.1,P:1.8,S:1.8,Cl:1.75,Ar:1.88,K:2.75,Ca:2.31,Mn:2.05,Fe:2.04,Co:2,Ni:1.97,Cu:1.96,Zn:1.39,Se:1.9,Br:1.85,I:1.98,X:1.5};
+const COV_RADII={H:.31,He:.28,Li:1.28,Be:.96,B:.84,C:.76,N:.71,O:.66,F:.57,Ne:.58,Na:1.66,Mg:1.41,Al:1.21,Si:1.11,P:1.07,S:1.05,Cl:1.02,Ar:1.06,K:2.03,Ca:1.76,Mn:1.39,Fe:1.32,Co:1.26,Ni:1.24,Cu:1.32,Zn:1.22,Se:1.2,Br:1.2,I:1.39,X:.7};
+const vdwRadius=el=>VDW_RADII[el]||1.7;
+const covalentRadius=el=>COV_RADII[el]||.8;
+// Sphere radius drawn for an atom. 'bs' ball and stick: van der Waals radius x 0.25 (relative sizes are the vdW ratios, spheres small enough to show the bonds);
+// 'cov' covalent radii at true scale (bonded spheres touch); 'sf' space-filling: van der Waals radius at true scale.
+const DISPLAY_SCALE={bs:.25,cov:1,sf:1};
+const displayRadius=(el,mode='bs')=>(mode==='cov'?covalentRadius(el):vdwRadius(el))*(DISPLAY_SCALE[mode]??.25);
+// The teaching labs draw slightly smaller balls than the main viewer so that bonds and Newman/mirror cues stay visible; relative sizes are still the vdW ratios.
+const labRadius=el=>vdwRadius(el)*.18;
+
+return {VDW_RADII,COV_RADII,vdwRadius,covalentRadius,DISPLAY_SCALE,displayRadius,labRadius};})();
 __M['geometry']=(()=>{
 // Geometry. Inputs {x,y,z} in Angstrom; angles returned in degrees.
 const sub=(a,b)=>[b.x-a.x,b.y-a.y,b.z-a.z],dot=(u,v)=>u[0]*v[0]+u[1]*v[1]+u[2]*v[2],cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=u=>Math.hypot(...u);
@@ -174,6 +189,7 @@ function electronCounts(model){const bondingPairs=model.bonds.reduce((s,b)=>s+b[
 
 return {electronModel,electronCounts};})();
 __M['mirror-lab']=(()=>{
+const {labRadius}=__M['radii'];
 const {reflect,checkMirror}=__M['mirror-core'];
 const style=document.createElement('style');style.textContent=`#mirrorLab{background:var(--sf,#17231f);color:var(--tx,#fff);border:1px solid var(--bd,#777);border-radius:16px;width:min(1050px,94vw);max-height:90vh;overflow:auto;padding:22px}#mirrorLab::backdrop{background:#000a}#mirrorLab .mlviews{display:flex;gap:14px}#mirrorLab .mlpane{flex:1;min-width:0}#mirrorLab canvas{width:100%;height:310px;display:block;touch-action:none}#mirrorLab button{margin:5px}#mirrorLab p{line-height:1.5} @media(max-width:650px){#mirrorLab .mlviews{flex-direction:column}#mirrorLab canvas{height:220px}}`;document.head.append(style);
 const button=document.createElement('button');button.className='ib';button.setAttribute('aria-label','Mirror lab');button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18" stroke-dasharray="2 2.4"/><path d="M9 7 4 17h5zM15 7l5 10h-5z"/></svg>';button.title='Reflect a molecule, rotate both views, and test rigid superposition';document.querySelector('#inf').before(button);
@@ -189,7 +205,7 @@ button.onclick=()=>{
  const center=atoms.reduce((c,a)=>c.add(new T.Vector3(a.x,a.y,a.z)),new T.Vector3()).multiplyScalar(1/atoms.length);
  const radius=Math.max(1,...atoms.map(a=>new T.Vector3(a.x,a.y,a.z).distanceTo(center)));
  function build(A,tint,opacity=1){const group=new T.Group();const material=color=>new T.MeshStandardMaterial({color,transparent:opacity<1,opacity,roughness:.5});
-  A.forEach(a=>{const sphere=new T.Mesh(new T.SphereGeometry((a.element||a.el)==='H'?.18:.3,20,14),material(tint??colors[a.element||a.el]??0xff80cc));sphere.position.set(a.x,a.y,a.z);group.add(sphere);});
+  A.forEach(a=>{const sphere=new T.Mesh(new T.SphereGeometry(labRadius(a.element||a.el),20,14),material(tint??colors[a.element||a.el]??0xff80cc));sphere.position.set(a.x,a.y,a.z);group.add(sphere);});
   bonds.forEach(([i,j])=>{const a=new T.Vector3(A[i].x,A[i].y,A[i].z),b=new T.Vector3(A[j].x,A[j].y,A[j].z),d=b.clone().sub(a);if(d.length()<1e-8)return;const mesh=new T.Mesh(new T.CylinderGeometry(.075,.075,d.length(),12),material(tint??0xb5bfc0));mesh.position.copy(a.add(b).multiplyScalar(.5));mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());group.add(mesh);});return group;}
  function clear(v){for(const g of v.groups){v.scene.remove(g);g.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}v.groups=[];}
  function display(v,A,overlay=false){clear(v);const c=A.reduce((s,a)=>s.add(new T.Vector3(a.x,a.y,a.z)),new T.Vector3()).multiplyScalar(1/A.length);const g=build(A);g.position.copy(c).negate();v.scene.add(g);v.groups.push(g);if(overlay){const ref=build(atoms,0x00ffff,.3);ref.position.copy(center).negate();v.scene.add(ref);v.groups.push(ref);}}
@@ -202,6 +218,7 @@ button.onclick=()=>{
 
 return {};})();
 __M['conformation-lab']=(()=>{
+const {labRadius}=__M['radii'];
 const {energyPanel}=__M['energy-panel'];
 const {eligibleBonds,movingSide,rotateBond,projectionBasis,newmanBranches}=__M['conformation-core'];
 const style=document.createElement('style');style.textContent=`#confLab{background:var(--sf,#17231f);color:var(--tx,#fff);border:1px solid var(--bd,#777);border-radius:16px;width:min(1050px,94vw);max-height:90vh;overflow:auto;padding:22px}#confLab::backdrop{background:#000a}#confLab .clviews{display:flex;gap:16px}#confLab .clpane{flex:1;min-width:0}#confLab canvas,#confLab svg{width:100%;height:320px;display:block;background:#10231e;border-radius:8px}#confLab canvas{touch-action:none}#confLab button{margin:5px}#confLab select{max-width:100%;width:auto}#confLab p{line-height:1.5}#confLab .clslider{width:min(460px,90%)}#confLab .clcontrols{display:flex;gap:8px;align-items:center;flex-wrap:wrap}@media(max-width:650px){#confLab .clviews{flex-direction:column}#confLab canvas,#confLab svg{height:250px}}`;document.head.append(style);
@@ -225,7 +242,7 @@ launch.onclick=()=>{
  let renderer;try{renderer=new T.WebGLRenderer({antialias:true});}catch(e){body.textContent='Could not initialize the 3D view: '+e.message;return;}
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));q('.clhost').append(renderer.domElement);const scene=new T.Scene();scene.background=new T.Color(0x10231e);scene.add(new T.HemisphereLight(0xffffff,0x445544,1.5));const light=new T.DirectionalLight(0xffffff,1);light.position.set(4,7,8);scene.add(light);const camera=new T.PerspectiveCamera(42,1,.01,2000),controls=new T.OrbitControls(camera,renderer.domElement);camera.position.set(radius*1.5,radius,radius*3.8+2);
  const group=new T.Group();group.position.copy(center).negate();scene.add(group);const colors={H:0xffffff,C:0x929b9d,N:0x3050f8,O:0xff3030,F:0x50d050,Cl:0x30cc30,Br:0xa84025,I:0xa050d0,S:0xffd62a,P:0xff8000};
- const spheres=atoms.map(a=>{const mesh=new T.Mesh(new T.SphereGeometry((a.element||a.el)==='H'?.18:.3,18,12),new T.MeshStandardMaterial({color:colors[a.element||a.el]??0xff80cc,roughness:.5}));group.add(mesh);return mesh;});
+ const spheres=atoms.map(a=>{const mesh=new T.Mesh(new T.SphereGeometry(labRadius(a.element||a.el),18,12),new T.MeshStandardMaterial({color:colors[a.element||a.el]??0xff80cc,roughness:.5}));group.add(mesh);return mesh;});
  const sticks=bonds.map(()=>{const mesh=new T.Mesh(new T.CylinderGeometry(.07,.07,1,10),new T.MeshStandardMaterial({color:0xaabbb6,roughness:.5}));group.add(mesh);return mesh;});
  function svg(tag,attrs,text){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(text!==undefined)e.textContent=text;q('.clsvg').append(e);return e;}
  const updateEnergy=energyPanel(body,atoms,bonds,orders,a=>{angle=a;update();});
@@ -294,6 +311,7 @@ launch.onclick=()=>{
 
 return {};})();
 __M['electron-lab']=(()=>{
+const {labRadius}=__M['radii'];
 const {electronModel,electronCounts}=__M['electron-core'];
 const style=document.createElement('style');style.textContent=`#electronLab{background:var(--sf,#17231f);color:var(--tx,#fff);border:1px solid var(--bd,#777);border-radius:16px;width:min(1000px,94vw);max-height:90vh;overflow:auto;padding:24px}#electronLab::backdrop{background:#000a}#electronLab .elviews{display:flex;gap:22px}#electronLab .elhost{flex:1.2;min-width:0}#electronLab .elinfo{flex:1;min-width:0}#electronLab canvas{width:100%;height:390px;display:block;background:#10231e;border-radius:12px;touch-action:none}#electronLab button,#electronLab select{margin:5px;width:auto}#electronLab .elcontrols{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:12px 0}#electronLab p{line-height:1.5}#electronLab dl{display:grid;grid-template-columns:1.3fr 1fr;gap:12px}#electronLab dd{margin:0;font-weight:bold}#electronLab dt{color:var(--mu,#b8c9c2)}#electronLab .elstatus{padding:12px;border:1px solid var(--bd,#777);border-radius:8px}@media(max-width:650px){#electronLab .elviews{flex-direction:column}}`;document.head.append(style);
 const launch=document.createElement('button');launch.className='ib';launch.setAttribute('aria-label','Electron lab');launch.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1.7"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/></svg>';launch.title='Bonding electron pairs, lone pairs and molecular geometry';document.querySelector('#inf').before(launch);
@@ -311,7 +329,7 @@ launch.onclick=()=>{
   const vec=a=>new T.Vector3(a.x,a.y,a.z),sphere=(g,p,r,color,unlit=false)=>{const m=new T.Mesh(new T.SphereGeometry(r,18,12),unlit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,roughness:.5}));m.position.copy(p);g.add(m);};
   const perp=d=>new T.Vector3().crossVectors(d,Math.abs(d.z)<.9?new T.Vector3(0,0,1):new T.Vector3(0,1,0)).normalize();
   const pair=(g,p,t,color)=>{sphere(g,p.clone().addScaledVector(t,.075),.048,color,true);sphere(g,p.clone().addScaledVector(t,-.075),.048,color,true);};
-  model.atoms.forEach((a,i)=>{const p=vec(a);sphere(root,p,a.el==='H'?.16:.24,{H:0xffffff,C:0x9aadaa,N:0x466bff,O:0xff4545}[a.el]);const c=document.createElement('canvas');c.width=128;c.height=64;const ctx=c.getContext('2d');ctx.font='bold 32px Arial';ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.fillText(a.el+(i===0?' (center)':''),64,40,125);const sprite=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false}));sprite.position.copy(p).add(new T.Vector3(0,0,.3));sprite.scale.set(.7,.35,1);labels.add(sprite);});
+  model.atoms.forEach((a,i)=>{const p=vec(a);sphere(root,p,labRadius(a.el)*1.1,{H:0xffffff,C:0x9aadaa,N:0x466bff,O:0xff4545}[a.el]);const c=document.createElement('canvas');c.width=128;c.height=64;const ctx=c.getContext('2d');ctx.font='bold 32px Arial';ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.fillText(a.el+(i===0?' (center)':''),64,40,125);const sprite=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false}));sprite.position.copy(p).add(new T.Vector3(0,0,.3));sprite.scale.set(.7,.35,1);labels.add(sprite);});
   model.bonds.forEach(([i,j,order])=>{const a=vec(model.atoms[i]),b=vec(model.atoms[j]),d=b.clone().sub(a),len=d.length(),u=d.clone().normalize(),t=perp(u);for(let k=0;k<order;k++){const offset=(k-(order-1)/2)*.16,p=a.clone().addScaledVector(t,offset),r=b.clone().addScaledVector(t,offset),mesh=new T.Mesh(new T.CylinderGeometry(.035,.035,len,10),new T.MeshStandardMaterial({color:0xaabbb6}));mesh.position.copy(p).add(r).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),u);root.add(mesh);pair(bondDots,mesh.position.clone().addScaledVector(t,.09),u,0x5eeeff);}});
   model.lonePairs.forEach(lp=>{const p=vec(model.atoms[lp.atom]),u=new T.Vector3(...lp.direction).normalize(),end=p.clone().addScaledVector(u,.7);pair(loneDots,end,perp(u),0xffce63);const guide=new T.Mesh(new T.SphereGeometry(1,20,14),new T.MeshBasicMaterial({color:0xffce63,transparent:true,opacity:.16,depthWrite:false}));guide.position.copy(p).addScaledVector(u,.48);guide.scale.set(.23,.23,.48);guide.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),u);guides.add(guide);});
  }

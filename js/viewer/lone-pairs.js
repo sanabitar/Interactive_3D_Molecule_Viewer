@@ -22,6 +22,7 @@ function drawLonePairs(inS,R){lpShown=0;if(!$('#lp').checked||!mol)return;
 function lonePairNotice(){if(!$('#lp').checked||!mol)return;
  if(mol.entry&&mol.entry.noH)return toast(mol.entry.noH,7000);
  if(ro&&ro.st!=='bs')return toast('Lone pairs are drawn in Ball and stick view; Chains view has no atoms to attach them to.',7000);
+ if(ro&&ro.am==='sf')return toast('Lone pairs are hidden in Space-filling size, where the atoms fill the space around them. Choose another atom size to see them.',7000);
  if(lpShown===-1)return toast('Lone pairs are drawn for structures up to '+LP_MAX_ATOMS+' atoms.',7000);
  if(lpShown>0)return;
  if(!lonePairData().length)return toast(mol.atoms.some(a=>a.el==='H')?'This structure has no lone pairs.':'No lone pairs shown: this structure has no hydrogens, so N and O atoms that look short of bonds (N-H, O-H) are skipped rather than guessed.',8000);

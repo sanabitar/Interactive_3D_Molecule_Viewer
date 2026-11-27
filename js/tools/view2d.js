@@ -10,13 +10,13 @@ function show2D(){if(!need())return;const A=mol.atoms,hOn=()=>$('#hh').checked;
   const P=Core.projectPlane(pts);let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(const p of P.xy){if(p[0]<a0)a0=p[0];if(p[0]>a1)a1=p[0];if(p[1]<b0)b0=p[1];if(p[1]>b1)b1=p[1]}
   const s=Math.min((W-90)/Math.max(a1-a0,1e-6),(H-90)/Math.max(b1-b0,1e-6),60),cx=W/2-(a0+a1)/2*s,cy=H/2+(b0+b1)/2*s,pos=new Map(idl.map((i,k)=>[i,[cx+P.xy[k][0]*s,cy-P.xy[k][1]*s,P.depth[k]]])),small=idl.length<=120;
   g.strokeStyle=fg;g.lineCap='round';g.lineWidth=small?2:1;
-  mol.bonds.forEach(([i,j],k)=>{const a=pos.get(i),b=pos.get(j);if(!a||!b)return;const o=mol.orders[k]||1,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,line=(d,dash)=>{g.setLineDash(dash?[4,3]:[]);g.beginPath();g.moveTo(a[0]+nx*d,a[1]+ny*d);g.lineTo(b[0]+nx*d,b[1]+ny*d);g.stroke()},w=small?3.2:1.6;
+  mol.bonds.forEach(([i,j],k)=>{const a=pos.get(i),b=pos.get(j);if(!a||!b)return;const o=mol.dorders[k]||1,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,line=(d,dash)=>{g.setLineDash(dash?[4,3]:[]);g.beginPath();g.moveTo(a[0]+nx*d,a[1]+ny*d);g.lineTo(b[0]+nx*d,b[1]+ny*d);g.stroke()},w=small?3.2:1.6;
    if(o===2){line(-w);line(w)}else if(o===3){line(0);line(-w*1.4);line(w*1.4)}else if(o===1.5){line(-w*.6);line(w*.9,true)}else line(0)});g.setLineDash([]);
   [...idl].sort((p,q)=>pos.get(p)[2]-pos.get(q)[2]).forEach(i=>{const a=A[i],q=pos.get(i),r=small?10:2.6,hex='#'+cpk(a.el).toString(16).padStart(6,'0');g.beginPath();g.arc(q[0],q[1],r,0,7);g.fillStyle=hex;g.fill();g.lineWidth=1;g.strokeStyle=fg;g.stroke();
    if(small&&$('#d2l').checked){const c=cpk(a.el),lum=((c>>16&255)*.299+(c>>8&255)*.587+(c&255)*.114);g.fillStyle=lum>150?'#111':'#fff';g.font='bold 11px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(a.el,q[0],q[1]+.5)}});
   g.fillStyle=fg;g.font='11px system-ui';g.textAlign='left';g.textBaseline='alphabetic';g.fillText(dn(mol.entry.name)+' · '+idl.length+' atoms · 2D projection (not a structure diagram)',10,H-10)};
  // Bond orders / charges as drawn: delocalised carboxylate shown as C=O + C–O⁻, 4-coordinate N as N⁺ (Layout2D.drawnOrdersAndCharges).
- const dr=Layout2D.drawnOrdersAndCharges(A,mol.bonds,mol.orders),lay=()=>Layout2D.layout2D(A,mol.bonds,dr.orders,ids(),{explicitH:true});
+ const dr=Layout2D.drawnOrdersAndCharges(A,mol.bonds,mol.dorders),lay=()=>Layout2D.layout2D(A,mol.bonds,dr.orders,ids(),{explicitH:true});
  let LY=lay();
  if(!LY.ok){$('#d2m').value='proj';$('#d2m').options[0].disabled=true}
  const drawDia=()=>{const cv=$('#d2c'),g=cv.getContext('2d'),W=cv.width/2,H=cv.height/2,css=getComputedStyle(document.documentElement),bg=css.getPropertyValue('--sf').trim()||'#fff',fg=css.getPropertyValue('--tx').trim()||'#111';

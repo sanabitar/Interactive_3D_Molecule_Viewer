@@ -1,4 +1,4 @@
-// js/ui/panels.js: Resizable library/details panels (widths are remembered) and the details-panel toggle (the panel starts closed).
+// js/ui/panels.js: Resizable library/details panels (widths are remembered), the side-tab toggles and Ctrl+[ / Ctrl+] shortcuts (the details panel starts closed).
 // ---------- resizable panels ----------
 const M=$('main');
 function setW(k,v){M.style.setProperty(k,v+'px')}
@@ -12,3 +12,7 @@ $('#gl').ondblclick=()=>{M.style.removeProperty('--lw');saveLayout()};$('#gr').o
 function rightPanel(show){M.classList.toggle('nor',!show);const b=$('#rshow');b.classList.toggle('on',show);b.setAttribute('aria-expanded',show);b.title=show?'Close details panel':'Open details panel';b.setAttribute('aria-label',b.title)}
 $('#rshow').onclick=()=>rightPanel(M.classList.contains('nor'));rightPanel(false);
 try{const L=JSON.parse(localStorage.getItem('laura-layout')||'null');if(L){if(L.lw)M.style.setProperty('--lw',L.lw);if(L.rw)M.style.setProperty('--rw',L.rw)}}catch(e){}
+function leftPanel(show){M.classList.toggle('nol',!show);const b=$('#lshow');b.classList.toggle('on',show);b.setAttribute('aria-expanded',show);b.title=show?'Close library panel (Ctrl+[)':'Open library panel (Ctrl+[)';b.setAttribute('aria-label',show?'Close library panel':'Open library panel')}
+$('#lshow').onclick=()=>leftPanel(M.classList.contains('nol'));
+// Ctrl+[ toggles the library panel, Ctrl+] the details panel (works even while typing in a field).
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||document.body.classList.contains('pm'))return;const L=e.code==='BracketLeft'||e.key==='[',R=e.code==='BracketRight'||e.key===']';if(!L&&!R)return;e.preventDefault();if(L)leftPanel(M.classList.contains('nol'));else rightPanel(M.classList.contains('nor'))});

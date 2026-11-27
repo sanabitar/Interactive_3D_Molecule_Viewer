@@ -9,7 +9,7 @@
 //   node tools/build_viewer.mjs --check  exit 1 if they are out of date (npm test runs the same check)
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath,pathToFileURL} from 'node:url';
 const defaultRoot=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
-const LABS_ORDER=['geometry','superpose','mirror-core','conformation-core','energy-core','energy-panel','sugar-core','chair-core','electron-core','mirror-lab','conformation-lab','sugar-lab','chair-lab','electron-lab'];
+const LABS_ORDER=['radii','geometry','superpose','mirror-core','conformation-core','energy-core','energy-panel','sugar-core','chair-core','electron-core','mirror-lab','conformation-lab','sugar-lab','chair-lab','electron-lab'];
 const banner=src=>`// GENERATED FILE - do not edit. Source: ${src}\n// Rebuild with: node tools/build_viewer.mjs\n`;
 
 // Returns {relativePath: fileContents} for every generated file.

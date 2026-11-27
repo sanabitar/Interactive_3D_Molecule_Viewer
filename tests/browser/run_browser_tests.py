@@ -12,7 +12,7 @@ HERE=Path(__file__).parent;FX=HERE.parent/'fixtures'
 args=sys.argv[1:];REAL='--real-cdn' in args
 PAGE=Path(args[args.index('--page')+1]) if '--page' in args else Path(__file__).resolve().parents[2]/'index.html'
 OUT=Path(args[args.index('--out')+1]) if '--out' in args else HERE/'results.json'
-JSZIP=next((p for p in ['/home/claude/.npm-global/lib/node_modules/docx/node_modules/jszip/dist/jszip.min.js'] if os.path.exists(p)),None)
+JSZIP=next((p for p in [os.environ.get('JSZIP_PATH',''),'/home/claude/.npm-global/lib/node_modules/docx/node_modules/jszip/dist/jszip.min.js','/opt/npm-tools/node_modules/jszip/dist/jszip.min.js',str(HERE.parent.parent/'node_modules/jszip/dist/jszip.min.js')] if p and os.path.exists(p)),None)   # the page loads JSZip from a CDN; tests serve a local copy (set JSZIP_PATH if yours is elsewhere)
 SHIM=(HERE/'three_shim.js').read_text()
 RES=[];ERRORS=[]
 def new_page(pw,w=1280,h=800,storage=None,panel=True):
@@ -109,7 +109,7 @@ def _(pw):
         pg.locator('#ra').scroll_into_view_if_needed();ok(pg.is_visible('#ra'),f'{w}px: Ramachandran button not reachable');pg._b.close()
 @case('11 session save -> reload -> restore (structure, selection)')
 def _(pw):
-    pg=new_page(pw);imp(pg,'alpha12.pdb');pg.click('#sall');sec(pg,'Teaching, session');data=dl(pg,'#ss');S=json.loads(data);ok(S['structure']['raw'] and len(S['selection'])==60,'session content');ok(S['structure']['name']=='alpha12.pdb','name')
+    pg=new_page(pw);imp(pg,'alpha12.pdb');pg.click('#sall');sec(pg,'Session');data=dl(pg,'#ss');S=json.loads(data);ok(S['structure']['raw'] and len(S['selection'])==60,'session content');ok(S['structure']['name']=='alpha12.pdb','name')
     sp=Path(tempfile.mkdtemp())/'s.json';sp.write_text(data);pg.reload();pg.wait_for_function("document.querySelector('#cmn').textContent.trim().length>1")
     pg.set_input_files('#sl',str(sp));pg.wait_for_timeout(400);ok(pg.inner_text('#cmn')=='alpha12.pdb','not restored: '+pg.inner_text('#cmn'));ok('60 atoms selected' in pg.inner_text('#meas'),'selection not restored');pg._b.close()
 @case('12 session loader rejects malformed / incompatible / oversized files with a clear message')
@@ -147,7 +147,7 @@ def _(pw):
     pg=new_page(pw);sel_mol(pg,'water','Water');pg.click('#cmp');pg.select_option('#cpb','methane');pg.click('#cgo');t=pg.inner_text('#cout');ok('H2O' in t and 'CH4' in t,t[:100]);c=dl(pg,'#ccsv');ok(c.startswith('"property"'),c[:60]);pg._b.close()
 @case('20 Blender package: zip integrity, README, metadata, script compiles')
 def _(pw):
-    pg=new_page(pw);sel_mol(pg,'alanine_h');sec(pg,'Teaching, session');z=Path(tempfile.mkdtemp())/'b.zip'
+    pg=new_page(pw);sel_mol(pg,'alanine_h');sec(pg,'Session');z=Path(tempfile.mkdtemp())/'b.zip'
     with pg.expect_download() as d:pg.click('#bl')
     d.value.save_as(str(z));zf=zipfile.ZipFile(z);n=zf.namelist();ok(zf.testzip() is None and 'import_molecule.py' in n and 'README.txt' in n and 'metadata.json' in n,str(n));json.loads(zf.read('metadata.json'))
     py=Path(tempfile.mkdtemp())/'i.py';py.write_bytes(zf.read('import_molecule.py'));py_compile.compile(str(py),doraise=True);pg._b.close()
@@ -253,7 +253,7 @@ def _(pw):
 @case('39 Selected only draws just the selected atoms; unticking restores all')
 def _(pw):
     pg=new_page(pw);sel_mol(pg,'pep_alpha');ok(pg.evaluate(ATOMMESH)==[61],str(pg.evaluate(ATOMMESH)));pg.select_option('#selby','E:N');pg.check('#so');ok(pg.evaluate(ATOMMESH)==[12],'selected only: '+str(pg.evaluate(ATOMMESH)))
-    pg.click('#clr');ok(pg.evaluate(ATOMMESH)==[61],'empty selection shows everything: '+str(pg.evaluate(ATOMMESH)));pg.select_option('#selby','E:N');ok(pg.evaluate(ATOMMESH)==[12],'reselect');pg.uncheck('#so');ok(pg.evaluate(ATOMMESH)==[61],'untick: '+str(pg.evaluate(ATOMMESH)));pg._b.close()
+    pg.click('#clr');ok(pg.evaluate(ATOMMESH)==[61],'empty selection shows everything: '+str(pg.evaluate(ATOMMESH)));ok(not pg.is_checked('#so'),'clearing the selection should turn Selected only off');pg.select_option('#selby','E:N');pg.check('#so');ok(pg.evaluate(ATOMMESH)==[12],'reselect');pg.uncheck('#so');ok(pg.evaluate(ATOMMESH)==[61],'untick: '+str(pg.evaluate(ATOMMESH)));pg._b.close()
 @case('40 imports: rename, save in this browser (IndexedDB), restore after reload, remove; hostile names stay text')
 def _(pw):
     pg=new_page(pw);imp(pg,'alpha12.pdb');ok(pg.is_visible('#impbar'),'import bar not shown for an import');pg.click('#imRen');pg.fill('#rnin','My helix 1');pg.press('#rnin','Enter');pg.wait_for_function("document.querySelector('#cmn').textContent==='My helix 1'",timeout=3000)
@@ -291,14 +291,13 @@ def _(pw):
     for btn in['#ra','#cmb','#sq','#rm','#cmp','#d2']:
         pg.click(btn);pg.wait_for_timeout(120);w=pg.evaluate("(()=>{const m=document.querySelector('#mb');return[m.scrollWidth,m.clientWidth,m.getBoundingClientRect().width,document.documentElement.scrollWidth,innerWidth]})()");ok(w[0]<=w[1]+1 and w[3]<=w[4]+1,f'{btn} at 390px: scrollW {w[0]} clientW {w[1]} page {w[3]}/{w[4]}');pg.keyboard.press('Escape')
     pg._b.close()
-@case('46 dark mode: the Light Mode button has a white outline like the Dark Mode button')
+@case('46 dark mode: the theme button has no outline in either mode (v1.9 removed it) and keeps its own colours')
 def _(pw):
-    pg=new_page(pw);bw=lambda:pg.evaluate("getComputedStyle(document.querySelector('.th')).borderTopColor");a=bw();pg.click('#th');b=bw();ok(a=='rgb(255, 255, 255)' and b=='rgb(255, 255, 255)',f'outline colours {a} / {b}');pg._b.close()
-@case('47 teaching has no quiz; Teaching closes on outside click (not in the viewer); Help and tool dialogs close on outside click')
+    pg=new_page(pw);st=lambda:pg.evaluate("(()=>{const c=getComputedStyle(document.querySelector('.th'));return[c.borderTopWidth,c.backgroundColor]})()");a=st();pg.click('#th');b=st()
+    ok(a[0]=='0px' and b[0]=='0px','theme button should have no border: %s / %s'%(a,b));ok(a[1]!=b[1],'the two modes should look different: %s / %s'%(a,b));pg._b.close()
+@case('47 Help and tool dialogs close on outside click; a click inside the dialog does not close it (the Teaching button was removed in v1.9)')
 def _(pw):
-    pg=new_page(pw);sec(pg,'Teaching, session');pg.click('#te');t=pg.inner_text('#tch');ok('Guided activity' in t and 'uiz' not in t and 'question' not in t.lower(),t[:120])
-    bb=pg.locator('#vp canvas').bounding_box();pg.mouse.click(bb['x']+bb['width']/2,bb['y']+bb['height']/2);ok(pg.is_visible('#tch'),'Teaching closed on a click in the viewer (needed for the activity)')
-    pg.click('header .brand');ok(not pg.is_visible('#tch'),'Teaching did not close on outside click')
+    pg=new_page(pw);ok(pg.locator('#te').count()==0,'the Teaching button should be gone')
     pg.click('#hp');ok(pg.is_visible('#mb'),'help');pg.mouse.click(3,3);ok(not pg.is_visible('#mb'),'Help did not close on outside click');imp(pg,'alpha12.pdb');pg.click('#ra');pg.mouse.click(3,3);ok(not pg.is_visible('#mb'),'tool dialog did not close on outside click')
     pg.click('#hp');pg.click('#mb');ok(pg.is_visible('#mb'),'click INSIDE the dialog must not close it');pg._b.close()
 @case('48 tool descriptions: "How to use" replaced by a concrete "Try it" with the verified numbers')
@@ -380,16 +379,51 @@ PROJ="""(()=>{THREE.Vector3.prototype.project=function(c){const w=vp.clientWidth
  let f=[-p.x,-p.y,-p.z];const fl=Math.hypot(...f);f=f.map(v=>v/fl);let r=[f[1]*0-f[2]*1,f[2]*0-f[0]*0,f[0]*1-f[1]*0];const rl=Math.hypot(...r);r=r.map(v=>v/rl);
  const u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];const d=[this.x-p.x,this.y-p.y,this.z-p.z],xc=d[0]*r[0]+d[1]*r[1]+d[2]*r[2],yc=d[0]*u[0]+d[1]*u[1]+d[2]*u[2],zc=d[0]*f[0]+d[1]*f[1]+d[2]*f[2];
  this.x=xc/(zc*t*(w/h));this.y=yc/(zc*t);this.z=.5;return this}})()"""   # real look-at perspective (the shim's project() ignores depth)
-@case('57 details panel: closed by default (even if an old layout said open); one small icon toggle, always visible, at the side; opens and closes it')
+@case('57 details panel: closed by default (even if an old layout said open); one small tab toggle, always visible, centered on the right edge; opens and closes it')
 def _(pw):
     pg=new_page(pw,panel=False);b=pg.locator('#rshow');vpb=lambda:pg.locator('#vp').bounding_box()
     ok(pg.evaluate("document.querySelector('main').classList.contains('nor')") and not pg.is_visible('#info'),'details panel should start closed')
     ok(b.is_visible() and b.get_attribute('aria-expanded')=='false' and 'Open' in b.get_attribute('title'),'icon visible and says Open: '+b.get_attribute('title'))
-    bb=b.bounding_box();ok(bb['width']<=40 and bb['height']<=40 and abs((vpb()['x']+vpb()['width'])-(bb['x']+bb['width']))<=24 and bb['y']-vpb()['y']<=24,'small icon at the top right of the viewer: %s vs %s'%(bb,vpb()))
+    bb=b.bounding_box();ok(bb['width']<=40 and bb['height']<=64 and abs((vpb()['x']+vpb()['width'])-(bb['x']+bb['width']))<=24 and abs((bb['y']+bb['height']/2)-(vpb()['y']+vpb()['height']/2))<=4,'small tab on the right edge, vertically centered: %s vs %s'%(bb,vpb()))
     ok(pg.locator('#rx').count()==0,'the old x button inside the panel should be gone')
     b.click();ok(pg.is_visible('#info') and b.is_visible() and b.get_attribute('aria-expanded')=='true' and 'Close' in b.get_attribute('title'),'open: the icon must stay visible and offer Close');ab=pg.locator('aside.r').bounding_box();bb=b.bounding_box();ok(bb['x']+bb['width']<=ab['x']+1,'icon sits beside the panel, not on it')
     b.click();ok(not pg.is_visible('#info') and b.is_visible(),'close with the same icon')
     pg.evaluate("localStorage.setItem('laura-layout',JSON.stringify({lw:'260px',rw:'300px',nor:false}))");pg.reload();pg.wait_for_function("document.querySelector('#cmn').textContent.trim().length>1");ok(not pg.is_visible('#info'),'an old saved layout must not reopen the panel');pg._b.close()
+@case('63 side tabs: library and details panels close/reopen with a centered tab on their edge and with Ctrl+[ / Ctrl+]; the viewer grows to fill the space')
+def _(pw):
+    pg=new_page(pw,panel=False);M=lambda:pg.evaluate("document.querySelector('main').className");vw=lambda:pg.locator('#vp').bounding_box()['width']
+    mb=pg.locator('main').bounding_box();lb=pg.locator('#lshow').bounding_box();ok(abs(lb['y']+lb['height']/2-(mb['y']+mb['height']/2))<=4,'left tab not vertically centered')
+    ok(pg.is_visible('aside.lib'),'library should start open');w0=vw()
+    pg.keyboard.press('Control+[');ok('nol' in M() and not pg.is_visible('aside.lib') and vw()>w0+200,'Ctrl+[ should close the library and widen the viewer: '+M())
+    ok(pg.locator('#lshow').is_visible() and pg.locator('#lshow').bounding_box()['x']<=2,'tab must stay visible at the left edge to reopen')
+    pg.click('#lshow');ok('nol' not in M() and pg.is_visible('aside.lib'),'tab click should reopen the library')
+    pg.keyboard.press('Control+]');ok('nor' not in M() and pg.is_visible('#info'),'Ctrl+] should open the details panel')
+    pg.keyboard.press('Control+[');pg.keyboard.press('Control+]');ok('nol' in M() and 'nor' in M() and vw()>=mb['width']-2,'both closed: viewer should use the full width: %s %s'%(M(),vw()))
+    pg.click('#lshow');pg.click('#q');pg.keyboard.press('Control+[');ok('nol' in M(),'shortcut should work while typing in a field');pg._b.close()
+@case('64 atom size option (ball and stick / covalent / space-filling) changes sphere radii only; aromatic rings are drawn as alternating single/double bonds and the stored orders stay aromatic')
+def _(pw):
+    pg=new_page(pw);pg.select_option('#mol','benzene');pg.wait_for_function("document.querySelector('#cmn').textContent==='Benzene'",timeout=3000)
+    r=lambda m:pg.evaluate("(m)=>{document.querySelector('#asz').value=m;document.querySelector('#asz').dispatchEvent(new Event('change'));return{am:ro.am,H:ro.R({el:'H'}),C:ro.R({el:'C'}),O:ro.R({el:'O'})}}",m)
+    a=r('bs');ok(a['am']=='bs' and abs(a['C']-.425)<1e-6 and abs(a['H']-.3)<1e-6,'ball and stick radii: %s'%a)
+    b=r('cov');ok(b['am']=='cov' and abs(b['C']-.76)<1e-6 and abs(b['H']-.31)<1e-6 and abs(b['O']-.66)<1e-6,'covalent radii: %s'%b)
+    c=r('sf');ok(c['am']=='sf' and abs(c['C']-1.7)<1e-6 and abs(c['H']-1.2)<1e-6 and abs(c['O']-1.52)<1e-6,'space-filling radii: %s'%c)
+    ok(all(x['H']<x['C']*.85 and x['H']<x['O']*.85 for x in(a,b,c)),'hydrogen must be visibly smaller than C and O in every mode')
+    k=pg.evaluate("({d:mol.dorders.filter(x=>x===2).length,s:mol.dorders.filter(x=>x===1).length,a:mol.orders.filter(x=>x===1.5).length,l:mol.dorders.filter(x=>x===1.5).length})")
+    ok(k['a']==6 and k['l']==0 and k['d']==3 and k['s']>=3+6,'benzene: stored 6 aromatic bonds, drawn as 3 double + single: %s'%k)
+    pg.select_option('#mol','aniline');pg.wait_for_function("document.querySelector('#cmn').textContent==='Aniline'",timeout=3000)
+    k=pg.evaluate("({d:mol.dorders.filter(x=>x===2).length,l:mol.dorders.filter(x=>x===1.5).length})");ok(k['d']==3 and k['l']==0,'aniline ring: %s'%k);pg._b.close()
+@case('65 default viewer: element labels on, hydrogens and lone pairs off with toolbar toggles (H, L, E keys); selecting an atom shows an on-screen card with element, atom number and bonds without opening the details panel')
+def _(pw):
+    pg=new_page(pw,panel=False);sel_mol(pg,'phenol')
+    ok(pg.is_checked('#el') and not pg.is_checked('#hh') and not pg.is_checked('#lp') and not pg.is_checked('#so'),'defaults: element labels on; hydrogens, lone pairs off')
+    ok(all(pg.locator(x).is_visible() for x in('#hb','#lpb','#elt')),'toolbar toggles visible');ok(pg.get_attribute('#elt','aria-pressed')=='true' and pg.get_attribute('#lpb','aria-pressed')=='false' and pg.get_attribute('#hb','aria-pressed')=='false','toggle states')
+    pg.click('#lpb');ok(pg.is_checked('#lp') and pg.get_attribute('#lpb','aria-pressed')=='true','lone pair button');pg.keyboard.press('l');ok(not pg.is_checked('#lp'),'L key')
+    pg.click('#elt');ok(not pg.is_checked('#el'),'labels button off');pg.keyboard.press('e');ok(pg.is_checked('#el'),'E key');pg.keyboard.press('h');ok(pg.is_checked('#hh'),'H key');pg.keyboard.press('h')
+    ok(not pg.is_visible('#sc'),'no card without a selection');pg.evaluate("sel=[0];refreshSel()")
+    t=pg.inner_text('#sc');ok('C1' in t and 'Carbon' in t and 'atom #1' in t and 'O7' in t and 'single' in t and 'aromatic' in t and '3 bonds' in t,'card content: '+t)
+    ok('nor' in pg.evaluate("document.querySelector('main').className") and pg.is_visible('#sc'),'the details panel is still closed while the card is shown')
+    ok(pg.evaluate("lbItems.some(x=>x.text==='C1'&&x.cls==='selx')"),'selected atom label');pg.evaluate("sel=[0,5];refreshSel()");ok('Distance' in pg.inner_text('#sc'),'measurement on the card')
+    pg.click('#sc .scd');ok('nor' not in pg.evaluate("document.querySelector('main').className"),'Details button opens the panel');pg.click('#sc .scx');ok(not pg.is_visible('#sc') and pg.evaluate("sel.length")==0,'clear button');pg._b.close()
 @case('58 sessions saved with the removed styles still load: stick/wireframe/space-filling become Ball and stick, backbone/tube become Chains')
 def _(pw):
     import json,tempfile

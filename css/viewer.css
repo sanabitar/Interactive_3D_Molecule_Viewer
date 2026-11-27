@@ -8,3 +8,11 @@
 #toast{position:fixed;bottom:50px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:8px;display:none;max-width:90%;z-index:9}
 #pres{display:none;left:20px;bottom:20px;max-width:520px}#pres h2{margin:0}
 body.pm header,body.pm footer,body.pm aside{display:none}body.pm main{grid-template-columns:1fr}body.pm #pres{display:block}
+/* Selected-atom card (bottom left of the viewer): element, atom number and bonding of the last selected atom, without opening the details panel. */
+#sc{position:absolute;left:10px;bottom:10px;z-index:3;width:min(330px,calc(100% - 20px));max-height:55%;overflow:auto;background:var(--sf);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.45;display:none;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+#sc .sch{display:flex;align-items:baseline;gap:8px}#sc .sct{font-size:20px;font-weight:700;color:var(--ac);line-height:1}#sc .scn{flex:1;color:var(--mu)}
+#sc button{padding:0 6px;height:22px;line-height:20px;font-size:12px}#sc .scx{width:22px;padding:0;border-radius:6px}
+#sc .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}#sc .chip{border:1px solid var(--bd);border-radius:999px;padding:0 7px;white-space:nowrap}#sc .chip i{font-style:normal;color:var(--mu)}
+#sc .scf{display:flex;align-items:center;gap:8px;margin-top:6px;color:var(--mu)}#sc .scf span{flex:1}
+.lab.selx{background:#ffd400;color:#1b1b1b;font-size:12px;font-weight:700;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+body.pm #sc{display:none!important}

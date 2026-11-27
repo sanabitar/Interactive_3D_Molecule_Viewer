@@ -213,6 +213,19 @@ function assignBondOrders(atoms,bonds){const adj=atoms.map(()=>[]),key=new Map()
  ringPass(atoms,bonds,ord);
  atoms.forEach((a,c)=>{if(elOf(a)!=='C'||adj[c].length<3)return;const t=adj[c].filter(o=>elOf(atoms[o])==='O'&&adj[o].length===1&&ord[key.get(c+','+o)]===2);if(t.length>=2)t.forEach(o=>{ord[key.get(c+','+o)]=1.5})}); // carboxylate-type resonance
  return ord}
+// Kekulé display orders: aromatic ring bonds (stored as 1.5) are drawn as ONE alternating single/double (Kekulé) structure, so a benzene ring shows three double
+// and three single bonds, not six double-looking bonds. Only rings are changed: delocalised groups that are not rings (carboxylate, guanidinium) stay 1.5, and the stored
+// orders (used for hybridization, counts and lone pairs) are never modified. Pyrrole-type N (three neighbours, e.g. the N-H of imidazole) takes no double bond.
+function kekuleOrders(atoms,bonds,orders){const out=orders.slice(),ar=[];bonds.forEach(([i,j],k)=>{if(orders[k]===1.5&&'CN'.includes(elOf(atoms[i]))&&'CN'.includes(elOf(atoms[j])))ar.push(k)});if(!ar.length)return out;
+ const deg=atoms.map(()=>0);bonds.forEach(([i,j])=>{deg[i]++;deg[j]++});const par=new Map(),find=x=>{while(par.get(x)!==x){par.set(x,par.get(par.get(x)));x=par.get(x)}return x};
+ for(const k of ar)for(const x of bonds[k])if(!par.has(x))par.set(x,x);for(const k of ar)par.set(find(bonds[k][0]),find(bonds[k][1]));
+ const comp=new Map();for(const k of ar){const r=find(bonds[k][0]);if(!comp.has(r))comp.set(r,{edges:[],nodes:new Set()});const c=comp.get(r);c.edges.push(k);bonds[k].forEach(x=>c.nodes.add(x))}
+ for(const c of comp.values()){if(c.edges.length<c.nodes.size||c.nodes.size>40)continue;   // no ring in this group (tree), or too large to resolve: leave 1.5
+  const nodes=[...c.nodes].sort((a,b)=>a-b),adj=new Map(nodes.map(n=>[n,[]]));c.edges.forEach(k=>{const[i,j]=bonds[k];adj.get(i).push([j,k]);adj.get(j).push([i,k])});
+  const match=skip=>{const free=nodes.filter(n=>!skip(n)),want=free.length>>1;let best=[],steps=0;const used=new Set(),cur=[];
+   const go=idx=>{if(cur.length>best.length)best=cur.slice();if(best.length===want||++steps>2e5)return;for(let p=idx;p<free.length;p++){const u=free[p];if(used.has(u))continue;used.add(u);for(const[v,k]of adj.get(u)){if(used.has(v)||skip(v))continue;used.add(v);cur.push(k);go(p+1);cur.pop();used.delete(v);if(best.length===want||steps>2e5)break}used.delete(u);if(best.length===want||steps>2e5)return}};go(0);return{best,want}};
+  const pyrrole=n=>elOf(atoms[n])==='N'&&deg[n]>=3;let r=match(pyrrole);if(r.best.length<r.want)r=match(()=>false);r.best.forEach(k=>{out[k]=2});c.edges.forEach(k=>{if(out[k]===1.5)out[k]=1})}
+ return out}
 // Hybridization for C, N, O only (others null). N/O attached to an unsaturated carbon are treated as sp2 (conjugation, e.g. amide N, phenol O).
 function hybridization(atoms,bonds,orders){const adj=atoms.map(()=>[]);bonds.forEach(([i,j],k)=>{adj[i].push([j,orders[k]]);adj[j].push([i,orders[k]])});
  const unsatC=i=>elOf(atoms[i])==='C'&&adj[i].some(([,o])=>o>1);
@@ -293,7 +306,7 @@ function declutter(items,{width=1000,height=700,pad=3,cap=80}={}){const order=it
 // Label text: real atom name (+ residue) for imported/protein atoms; element symbol for generated molecules whose "names" are just running numbers (C1, O2...).
 function labelText(a){const el=a.element||a.el||'';if(a.autoName)return el;const res=a.resName&&a.resSeq!==undefined&&a.resSeq!==0?` ${a.resName}${a.resSeq}${a.iCode||''}${a.chain?':'+a.chain:''}`:'';return (a.name||el)+res}
 
-return{parsePDB,parseMmCIF,parseStructure,ParseError,residueKey,distance,angle,dihedral,ligandContacts,alignGlobal,chainSequence,phiPsi,caContactMap,superpose,compareStructures,zmatrix,peptide,transformAtoms,RAMA_REGIONS,ramaRegion,ramaSummary,hillFormula,molProps,assignBondOrders,assignBondOrdersDetailed,hybridization,geometryCheck,validateSession,SESSION_MAX_CHARS,shortcutAllowed,framing,declutter,labelText,projectPlane,cleanName,models:{seq3,MODEL_SEQ,alphaHelix,helixLoopHelix,betaHairpin,ramaTestPeptide,antiparallelHelixPair}}})();
+return{parsePDB,parseMmCIF,parseStructure,ParseError,residueKey,distance,angle,dihedral,ligandContacts,alignGlobal,chainSequence,phiPsi,caContactMap,superpose,compareStructures,zmatrix,peptide,transformAtoms,RAMA_REGIONS,ramaRegion,ramaSummary,hillFormula,molProps,assignBondOrders,assignBondOrdersDetailed,kekuleOrders,hybridization,geometryCheck,validateSession,SESSION_MAX_CHARS,shortcutAllowed,framing,declutter,labelText,projectPlane,cleanName,models:{seq3,MODEL_SEQ,alphaHelix,helixLoopHelix,betaHairpin,ramaTestPeptide,antiparallelHelixPair}}})();
 function parseXYZ(t){const L=t.split(/\r?\n/),n=parseInt(L[0]);if(!(n>0))throw Error('First line of an XYZ file must be the atom count.');const atoms=[];
 for(let i=0;i<n;i++){const p=(L[i+2]||'').trim().split(/\s+/),x=+p[1],y=+p[2],z=+p[3];if(p.length<4||[x,y,z].some(isNaN))throw Error('Bad XYZ line '+(i+3));const el=p[0][0].toUpperCase()+p[0].slice(1).toLowerCase();atoms.push({el,x,y,z,serial:i+1,name:el+(i+1),res:'',resi:0,chain:''})}return{atoms}}
 function parseFile(name,text){const ext=name.split('.').pop().toLowerCase();let r;

@@ -34,7 +34,7 @@ function elementLabels(w,h){if(elMol!==mol){ELB.textContent='';elNodes.clear();e
 function drawSel(){drawSel0();refreshLabels()}
 function refreshSel(){if($('#so').checked&&!sel.length){$('#so').checked=false;build();fit();return}if($('#so').checked)build();else drawSel()}
 function refreshLabels(){const it=[];if(mol){if(ro.st==='tb')chainLab.forEach(c=>it.push({p:c.p,text:c.text,cls:'chain',prio:0}));cLab.forEach(c=>it.push({p:c.p,text:c.text,cls:'contact',prio:c.prio??1,off:c.off||0}));
- if($('#lb').checked){const n=sel.length,step=n>4000?Math.ceil(n/4000):1;for(let k=0;k<n;k+=step){const a=mol.atoms[sel[k]];it.push({p:[a.x-cen.x,a.y-cen.y,a.z-cen.z],text:Core.labelText(a),cls:'',prio:2})}}}
+ if($('#lb').checked){const n=sel.length,step=n>4000?Math.ceil(n/4000):1;for(let k=0;k<n;k+=step){const a=mol.atoms[sel[k]];it.push({p:[a.x-cen.x,a.y-cen.y,a.z-cen.z],text:Core.labelText(a),cls:'',prio:2})}}else if(sel.length<=12&&ro.st==='bs')sel.forEach(i=>{const a=mol.atoms[i];it.push({p:[a.x-cen.x,a.y-cen.y,a.z-cen.z],text:atomTag(a),cls:'selx',prio:2})})}
  cmpTags.forEach(c=>it.push({p:c.p,text:c.text,cls:'tag',prio:-3,off:c.off||0}));lbItems=it;lbDirty=true}
 function updateLabels(){if(!ren)return;const w=vp.clientWidth,h=vp.clientHeight,T=ctl?ctl.target:{x:0,y:0,z:0},key=[cam.position.x,cam.position.y,cam.position.z,T.x,T.y,T.z,w,h,cam.fov].map(v=>typeof v==='number'?v.toFixed(3):v).join();
  if(key===lbKey&&!lbDirty)return;lbKey=key;lbDirty=false;elementLabels(w,h);const v=new THREE.Vector3(),P=[];

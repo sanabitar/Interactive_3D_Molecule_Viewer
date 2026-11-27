@@ -8,8 +8,8 @@ from mathutils import Vector
 # LAURA Blender importer. Adds ONE new collection; does not touch other scene objects.
 NAME="__NAME__"
 DATA=json.loads(r'''__DATA__''')  # coordinates in Angstrom, centred on the centroid; 1 Angstrom = 1 Blender unit
-COL={"H":(1,1,1),"C":(.55,.56,.6),"N":(.19,.31,.97),"O":(1,.16,.16),"P":(1,.5,0),"S":(1,.84,.16)}
-VDW={"H":1.2,"C":1.7,"N":1.55,"O":1.52,"P":1.8,"S":1.8}
+COL={"H":(1,1,1),"C":(.55,.56,.6),"N":(.19,.31,.97),"O":(1,.16,.16),"P":(1,.5,0),"S":(1,.84,.16),"F":(.56,.88,.31),"Cl":(.12,.94,.12),"Br":(.65,.16,.16),"I":(.58,0,.58)}
+VDW={"H":1.2,"C":1.7,"N":1.55,"O":1.52,"P":1.8,"S":1.8,"F":1.47,"Cl":1.75,"Br":1.85,"I":1.98}
 col=bpy.data.collections.new("LAURA_"+NAME); bpy.context.scene.collection.children.link(col)
 def mat(n,c):
     m=bpy.data.materials.new("LAURA_"+n); m.diffuse_color=(*c,1); m.use_nodes=True
@@ -52,7 +52,7 @@ print("LAURA: imported",len(A),"atoms and",len(DATA["b"]),"bonds")
 `;
 async function blender(){if(!mol)return;const idx=new Map(),a=[],b=[];vis.forEach(i=>{idx.set(i,a.length);const t=mol.atoms[i];a.push([t.el,+(t.x-cen.x).toFixed(4),+(t.y-cen.y).toFixed(4),+(t.z-cen.z).toFixed(4)])});
 if(a.length>8000)return toast('Too large for the per-atom Blender script ('+a.length+' atoms; limit 8000). Download the structure file and use a protein add-on such as Molecular Nodes, or hide solvent/hydrogens first.',8000);
-mol.bonds.forEach(([i,j],k)=>idx.has(i)&&idx.has(j)&&b.push([idx.get(i),idx.get(j),$('#bo').checked?mol.orders[k]:1]));const nm=slug(),py=PY.replace('__NAME__',nm).replace('__DATA__',JSON.stringify({a,b}));
+mol.bonds.forEach(([i,j],k)=>idx.has(i)&&idx.has(j)&&b.push([idx.get(i),idx.get(j),$('#bo').checked?mol.dorders[k]:1]));const nm=slug(),py=PY.replace('__NAME__',nm).replace('__DATA__',JSON.stringify({a,b}));
 const raw=mol.raw||xyz(mol.atoms),ext=mol.raw?mol.ext:'xyz',meta=JSON.stringify({name:mol.entry.name,category:mol.entry.cat,source:mol.entry.src,format:mol.entry.fmt,atoms:mol.atoms.length,exportedAtoms:a.length,bondsNote:'distance-derived'},null,1);
 const rd=`LAURA Blender package: ${mol.entry.name}\n\n1. Open Blender (tested path not verified by LAURA authors; script uses standard bpy API).\n2. Scripting workspace > Open > import_molecule.py > Run Script.\n3. A new collection LAURA_${nm} with atoms, bonds, camera and sun is added; other objects are untouched.\n\nNotes: atoms are spheres at 0.25 x van der Waals radius; bonds are inferred from distances; bond orders (single/double/triple/aromatic) are inferred from bond lengths and drawn as parallel cylinders. The original structure file is included; the Blender scene is a visual model only.\n`;
 if(window.JSZip){const z=new JSZip();z.file(nm+'.'+ext,raw);z.file('import_molecule.py',py);z.file('metadata.json',meta);z.file('README.txt',rd);save('LAURA_'+nm+'_blender.zip',await z.generateAsync({type:'blob'}))}else{save('import_molecule.py',py);save(nm+'.'+ext,raw);toast('ZIP library unavailable; downloaded files separately.')}}
