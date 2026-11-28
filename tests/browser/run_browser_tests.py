@@ -239,8 +239,8 @@ def _(pw):
     pg=new_page(pw);ok(pg.evaluate("document.querySelector('#lb').closest('details').querySelector('summary').textContent.trim()")=='Analysis','Labels not under Analysis');ok(pg.evaluate("!!document.querySelector('#so')"),'Selected only missing');pg._b.close()
 @case('36 labels show atom names, not ids: element symbols for generated molecules, real names + residue for proteins')
 def _(pw):
-    pg=new_page(pw);sel_mol(pg,'water','Water');pg.check('#hh');pg.click('#sall');pg.check('#lb');L=labels(pg,3);ok(sorted(x['t'] for x in L)==['H','H','O'],'water labels '+str([x['t'] for x in L]))
-    sel_mol(pg,'pep_alpha');pg.click('#sall');pg.check('#lb');L=labels(pg,5);ok(all(re.fullmatch(r'(N|CA|C|O|CB|OXT|H|HA|HB[123]|H[12]|HXT) ALA\d+:A',x['t']) for x in L),'protein label format: '+str([x['t'] for x in L][:6]));pg._b.close()
+    pg=new_page(pw);sel_mol(pg,'water','Water');pg.check('#hh');pg.click('#sall');pg.check('#lb');pg.wait_for_function("!document.querySelector('#lbl .lab.selx')",timeout=4000);L=labels(pg,3);ok(sorted(x['t'] for x in L)==['H','H','O'],'water labels '+str([x['t'] for x in L]))
+    sel_mol(pg,'pep_alpha');pg.click('#sall');pg.check('#lb');pg.wait_for_function("!document.querySelector('#lbl .lab.selx')",timeout=4000);L=labels(pg,5);ok(all(re.fullmatch(r'(N|CA|C|O|CB|OXT|H|HA|HB[123]|H[12]|HXT) ALA\d+:A',x['t']) for x in L),'protein label format: '+str([x['t'] for x in L][:6]));pg._b.close()
 @case('37 many atoms + Labels: labels are decluttered (no overlaps, capped) and stay readable')
 def _(pw):
     pg=new_page(pw);sel_mol(pg,'pep_alpha');pg.click('#sall');pg.check('#lb');L=labels(pg,5);ok(len(L)<=80,'too many labels %d'%len(L));ok(not overlaps(L),'overlapping labels: '+str(overlaps(L)[:3]))
@@ -268,7 +268,7 @@ def _(pw):
     pg.click('#d2c');ok(pg.is_visible('#lightbox img') and pg.evaluate("document.querySelector('#lbimg').src").startswith('data:image/png'),'lightbox');pg.keyboard.press('Escape');ok(not pg.is_visible('#lightbox'),'Esc did not close the lightbox');ok(pg.is_visible('#d2c'),'dialog closed with the lightbox');pg.keyboard.press('d');pg._b.close()
 @case('42 compare in 3D: B is drawn as ball-and-stick beside A (no overlap), tagged A/B, and the Compare dialog closes')
 def _(pw):
-    pg=new_page(pw);sel_mol(pg,'water','Water');pg.click('#cmp');pg.select_option('#cpb','methane');pg.click('#cgo');pg.wait_for_selector('#cout table');pg.click('#cside');pg.wait_for_function("document.querySelector('#modal').style.display==='none'",timeout=4000)
+    pg=new_page(pw);sel_mol(pg,'water','Water');pg.click('#hb');pg.click('#cmp');pg.select_option('#cpb','methane');pg.click('#cgo');pg.wait_for_selector('#cout table');pg.click('#cside');pg.wait_for_function("document.querySelector('#modal').style.display==='none'",timeout=4000)
     d=pg.evaluate("(()=>{const I=window.__three.insts.filter(m=>!m._d),A=I.find(m=>m.userData&&m.userData.map),B=I.find(m=>m.userData&&m.userData.tag==='B-atoms'),Bb=I.find(m=>m.userData&&m.userData.tag==='B-bonds');return{a:A&&A.pos,b:B&&B.pos,bc:B&&B.count,bb:Bb&&Bb.count}})()");ok(d['b'] and len(d['b'])==5 and d['bc']==5,'B atoms (methane has 5): '+str(d['bc']));ok(d['bb']==8,'B bond cylinders %s (4 C-H bonds x2 halves)'%d['bb'])
     ok(min(p[0] for p in d['b'])-max(p[0] for p in d['a'])>0.5,'B overlaps A: A max x %.2f, B min x %.2f'%(max(p[0] for p in d['a']),min(p[0] for p in d['b'])))
     L=labels(pg,2);tags=[x['t'] for x in L if 'tag' in x['c']];ok(any(t.startswith('A · Water') for t in tags) and any(t.startswith('B · Methane') for t in tags),str(tags));pg._b.close()
@@ -424,6 +424,21 @@ def _(pw):
     ok('nor' in pg.evaluate("document.querySelector('main').className") and pg.is_visible('#sc'),'the details panel is still closed while the card is shown')
     ok(pg.evaluate("lbItems.some(x=>x.text==='C1'&&x.cls==='selx')"),'selected atom label');pg.evaluate("sel=[0,5];refreshSel()");ok('Distance' in pg.inner_text('#sc'),'measurement on the card')
     pg.click('#sc .scd');ok('nor' not in pg.evaluate("document.querySelector('main').className"),'Details button opens the panel');pg.click('#sc .scx');ok(not pg.is_visible('#sc') and pg.evaluate("sel.length")==0,'clear button');pg._b.close()
+@case('66 quick compare: toolbar button / C key opens a picker; B is drawn beside A with its own element labels, bond orders and same sizes; the card compares measured geometry; library drag-and-drop, swap, change B, exit; loading a molecule ends it')
+def _(pw):
+    pg=new_page(pw,panel=False);sel_mol(pg,'water');ok(pg.is_visible('#cmt'),'compare button visible in the viewer toolbar')
+    ok(pg.evaluate("[...document.querySelectorAll('#list .it')].every(d=>d.draggable)"),'library items are draggable')
+    pg.click('#cmt');ok(pg.is_visible('#cqb') and pg.get_attribute('#cmt','aria-pressed')=='true','picker bar opens');pg.select_option('#cqs','ammonia');pg.wait_for_function("document.querySelector('#cmc').style.display==='block'",timeout=4000)
+    t=pg.inner_text('#cmc');ok('Water' in t and 'Ammonia' in t and 'H2O' in t and 'bent' in t and 'trigonal pyramidal' in t and 'lone pair' in t,'card: '+t[-420:])
+    ok(pg.evaluate("cmpEl.length")==1 and pg.evaluate("cmpTags.length")==2,'B drawn: one heavy atom label (hydrogens hidden)')
+    pg.keyboard.press('h');pg.wait_for_function("cmpEl.length===4",timeout=3000);pg.keyboard.press('h');pg.wait_for_function("cmpEl.length===1",timeout=3000)
+    pg.evaluate("""()=>{const v=document.querySelector('#vp'),dt=new DataTransfer();dt.setData('application/x-laura-mol','methane');v.dispatchEvent(new DragEvent('dragover',{dataTransfer:dt,bubbles:true,cancelable:true}));window.__dz=getComputedStyle(document.querySelector('#dz')).display+'|'+document.querySelector('#dz').textContent;v.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}))}""")
+    ok(pg.evaluate("window.__dz").startswith('flex|Drop to compare with Water'),'drop hint: '+pg.evaluate("window.__dz"));pg.wait_for_function("cmpB&&cmpB.name==='Methane'",timeout=4000);ok('tetrahedral' in pg.inner_text('#cmc'),'methane geometry on the card')
+    pg.click('#cmc .ccsw');pg.wait_for_function("mol.entry.name==='Methane'&&cmpB&&cmpB.name==='Water'",timeout=5000)
+    pg.select_option('#cmc .ccsel','ethene');pg.wait_for_function("cmpB.name==='Ethene'",timeout=4000);ok('trigonal planar' in pg.inner_text('#cmc'),'ethene geometry')
+    pg.evaluate("()=>{const e=document.querySelector('#asz');e.value='sf';e.dispatchEvent(new Event('change'))}");pg.wait_for_timeout(200);ok(pg.evaluate("ovg.children.every(m=>m.userData.tag!=='B-bonds')"),'space-filling: no bond cylinders for B either')
+    pg.keyboard.press('c');ok(pg.evaluate("cmpB")is None and not pg.is_visible('#cmc') and pg.evaluate("cmpEl.length")==0,'C exits and clears B')
+    pg.keyboard.press('c');pg.select_option('#cqs','benzene');pg.wait_for_function("cmpB&&cmpB.name==='Benzene'",timeout=4000);sel_mol(pg,'water');ok(pg.evaluate("cmpB")is None and not pg.is_visible('#cmc'),'loading a molecule ends the comparison');pg._b.close()
 @case('58 sessions saved with the removed styles still load: stick/wireframe/space-filling become Ball and stick, backbone/tube become Chains')
 def _(pw):
     import json,tempfile

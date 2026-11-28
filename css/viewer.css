@@ -16,3 +16,12 @@ body.pm header,body.pm footer,body.pm aside{display:none}body.pm main{grid-templ
 #sc .scf{display:flex;align-items:center;gap:8px;margin-top:6px;color:var(--mu)}#sc .scf span{flex:1}
 .lab.selx{background:#ffd400;color:#1b1b1b;font-size:12px;font-weight:700;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
 body.pm #sc{display:none!important}
+/* Quick compare: picker bar, side-by-side card and drop hint. */
+#cqb{position:absolute;top:52px;left:50%;transform:translateX(-50%);z-index:4;display:none;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--sf);color:var(--tx);border:1px solid var(--ac);border-radius:10px;padding:6px 10px;font-size:12px;max-width:calc(100% - 20px);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+#cqb select{width:auto;max-width:200px}#cqb button{padding:0 8px;height:24px}
+#cmc{position:absolute;right:10px;bottom:10px;z-index:3;width:min(470px,calc(100% - 20px));max-height:62%;overflow:auto;background:var(--sf);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.4;display:none;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+#cmc .cch{display:flex;align-items:center;gap:6px;margin-bottom:4px}#cmc .cch b{flex:1}#cmc button{padding:0 8px;height:22px;line-height:20px;font-size:12px}#cmc .ccx{width:22px;padding:0}#cmc select{width:auto;max-width:150px;height:auto;padding:2px 6px}
+#cmc table{width:100%;border-collapse:collapse}#cmc td,#cmc th{text-align:left;vertical-align:top;padding:3px 8px 3px 0;border-top:1px solid var(--bd)}#cmc th{border-top:0;color:var(--ac)}#cmc td:first-child{color:var(--mu);white-space:nowrap}#cmc .ccg div{white-space:normal}
+#cmc .ccf{display:flex;align-items:center;gap:8px;margin-top:6px;color:var(--mu)}#cmc .ccf span{flex:1}
+#dz{position:absolute;inset:8px;display:none;align-items:center;justify-content:center;text-align:center;border:3px dashed var(--ac);border-radius:14px;background:color-mix(in srgb,var(--ac) 10%,transparent);font-weight:700;font-size:16px;color:var(--ac);pointer-events:none;z-index:5}
+body.pm #cmc,body.pm #cqb,body.pm #dz{display:none!important}

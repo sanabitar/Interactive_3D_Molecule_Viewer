@@ -30,6 +30,20 @@ The version number is for this summary only and does not appear anywhere in the 
 - **Item 8 (collapsible panels)** was completed by the side tabs and Ctrl+[ / Ctrl+] described above; nothing more was needed.
 - **Tests:** new browser test 65.
 
+## Comparison (item 11)
+- **Easy to find:** a Compare button sits in the viewer toolbar (key **C**). It opens a small bar over the viewer with a drop-down of every molecule; picking one (or clicking a molecule in the library while the bar is open) shows it beside the current molecule at once.
+- **Drag and drop:** drag a molecule name from the library onto the viewer and release: the side-by-side comparison opens immediately (a dashed "Drop to compare with …" hint shows while dragging; keyboard and touch users have the button). Dropping a file still imports it.
+- **Side by side in 3D:** B is drawn beside A with the same display choices as the main view: element labels, bond orders (Kekulé rings), hydrogens on/off, and the same atom-size mode and radii for both, so relative sizes are comparable. B follows when you toggle hydrogens, bond orders or atom size. Before, B ignored the hydrogen setting and had no atom labels (browser test 42 now turns hydrogens on first).
+- **Comparison card:** formula, atom count (hydrogens), molecular weight, bond count and **molecular geometry** for each, measured from the coordinates (`Core.geometrySummary`): per element, linear / bent / trigonal planar / trigonal pyramidal / tetrahedral / square planar / bipyramidal / octahedral, the mean bond angle and lone-pair count (water: O bent 104.4°, 2 lone pairs; ammonia: N trigonal pyramidal 106.7°, 1 lone pair). Heavy-atom-only structures are flagged because neighbours are missing. Buttons: change B, swap A and B, full table (the earlier property table and CSV), exit.
+- Loading another molecule from the library ends the comparison. The old "Show B beside A in 3D" button now uses the same view.
+- **Tests:** `tests/geometry-summary.test.mjs`, browser test 66.
+
+## Sugar and Chair labs (item 12): verified, one fix
+- **Sugar lab:** the eight D-aldohexose Fischer patterns (allose RRRR, altrose LRRR, glucose RLRR, mannose LLRR, gulose RRLR, idose LRLR, galactose RLLR, talose LLLR), D/L from C5, and the epimer / diastereomer / enantiomer rules were checked and are correct. Unchanged.
+- **Chair lab:** the stereochemistry is correct. β-D-glucopyranose has all five non-hydrogen substituents equatorial in ⁴C₁, α is axial at C1, mannose is axial at C2 and galactose at C4 (the C2 and C4 epimers of glucose), a flip swaps axial and equatorial, and the Haworth up/down assignments are right. Ring C–C is 1.534 Å and the ring angle 109.9°.
+- **Fixed:** substituent bonds were drawn 1.25 to 1.29 Å long. They are now C–O 1.43 Å and C–CH₂OH 1.53 Å, same directions and classification (`tests/chair-core.test.mjs`).
+- **Known simplification (left as is):** the ring C–O5 bond is drawn 1.53 Å like the C–C bonds (real value about 1.43 Å), and hydrogens are not drawn in this lab.
+
 ## Tests
 - New unit tests: `tests/radii.test.mjs` (published values, covalent < vdW, H smaller, constants.js parity, session setting) and `tests/kekule.test.mjs`. New browser test 64.
 - **Browser suite fixes:** the five cases that failed since v1.9 were stale tests, not app bugs, and are fixed: 11 and 20 looked for a section called "Teaching, session" (now "Session & export"); 39 expected "Selected only" to stay on after the selection was cleared (v1.9 turns it off, so the test now ticks it again); 46 expected a white outline on the theme button (v1.9 removed it on purpose, so it now checks there is none); 47 tested the Teaching button, which v1.9 removed (it now checks only the dialog outside-click behaviour); and 20 also needs a local JSZip copy, which the harness now looks for in more places (`JSZIP_PATH` overrides).

@@ -7,15 +7,17 @@ const LBL=$('#lbl'),ELB=$('#elb');let lbItems=[],lbKey='',lbDirty=true;
 // Stability while rotating/zooming: every label is a DOM node KEYED TO ITS ATOM and positioned/scaled with `transform` only (no layout work per frame,
 // smooth sub-pixel size instead of whole-pixel font steps); an atom that was labelled last frame keeps its label a little longer (smaller on/off threshold,
 // higher priority, more tolerance for being covered), so labels no longer flicker on and off as the camera moves; labels fade out instead of vanishing.
-const EL_ON_PX=9,EL_OFF_PX=7,EL_CAP=250,EL_MAX_ATOMS=8000,EL_BASE=14,EL_SHOW=4,EL_HIDE=12,elNodes=new Map(),elHit=new Map(),elMiss=new Map(),elCol={};let elShown=new Set(),elMol=null;
+const EL_ON_PX=9,EL_OFF_PX=7,EL_CAP=250,EL_MAX_ATOMS=8000,EL_BASE=14,EL_SHOW=4,EL_HIDE=12,elNodes=new Map(),elHit=new Map(),elMiss=new Map(),elCol={};let elShown=new Set(),elMol=null,elCmp=null;
 const elInk=el=>elCol[el]||(elCol[el]=(c=>((c>>16&255)*.299+(c>>8&255)*.587+(c&255)*.114)>128?['#111','0 0 3px rgba(255,255,255,.9)']:['#fff','0 0 3px rgba(0,0,0,.85)'])(cpk(el)));
 function elementLabels(w,h){if(elMol!==mol){ELB.textContent='';elNodes.clear();elShown=new Set();elHit.clear();elMiss.clear();elMol=mol}
+ if(elCmp!==cmpEl){for(const[id,n]of[...elNodes])if(typeof id==='string'){n.remove();elNodes.delete(id)}elShown=new Set([...elShown].filter(x=>typeof x!=='string'));elHit.clear();elMiss.clear();elCmp=cmpEl}
  const m=aMesh&&aMesh.userData.map,on=$('#el').checked&&mol&&ro&&ro.st==='bs'&&m&&m.length<=EL_MAX_ATOMS,now=performance.now(),items=new Map();let acc=[],P=[];
  if(on){const A=mol.atoms,v=new THREE.Vector3(),ppu=h/(2*Math.tan(cam.fov*Math.PI/360)),cand=[];
-  for(const i of m){const a=A[i],was=elShown.has(i),dx=a.x-cen.x-cam.position.x,dy=a.y-cen.y-cam.position.y,dz=a.z-cen.z-cam.position.z,d=Math.hypot(dx,dy,dz)||1e-6,px=ro.R(a)*ppu/d;if(px<(was?EL_OFF_PX:EL_ON_PX))continue;
-   v.set(a.x-cen.x,a.y-cen.y,a.z-cen.z);v.project(cam);if(!(v.z>-1&&v.z<1))continue;const x=(v.x*.5+.5)*w,y=(-v.y*.5+.5)*h;if(x<-px||x>w+px||y<-px||y>h+px)continue;cand.push({i,x,y,d,px,was})}
-  cand.sort((p,q)=>p.d-q.d||p.i-q.i);const seen=[];
-  for(const c of cand){const fs=Math.max(9,Math.min(26,c.px*1.3)),text=A[c.i].el;items.set(c.i,{id:c.i,x:c.x,y:c.y,w:text.length*fs*.66,h:fs*1.1,prio:(c.was?0:1e6)+c.d,fs,text,el:text}); // geometry of every candidate, wanted or not
+  const src=[...m.map(i=>[i,A[i],A[i].x-cen.x,A[i].y-cen.y,A[i].z-cen.z,i]),...cmpEl.map((b,k)=>['b'+k,b,b.wx,b.wy,b.wz,1e7+k])];   // the molecule, then the one compared beside it
+  for(const[i,a,wx,wy,wz,o]of src){const was=elShown.has(i),dx=wx-cam.position.x,dy=wy-cam.position.y,dz=wz-cam.position.z,d=Math.hypot(dx,dy,dz)||1e-6,px=ro.R(a)*ppu/d;if(px<(was?EL_OFF_PX:EL_ON_PX))continue;
+   v.set(wx,wy,wz);v.project(cam);if(!(v.z>-1&&v.z<1))continue;const x=(v.x*.5+.5)*w,y=(-v.y*.5+.5)*h;if(x<-px||x>w+px||y<-px||y>h+px)continue;cand.push({i,x,y,d,px,was,el:a.el,o})}
+  cand.sort((p,q)=>p.d-q.d||p.o-q.o);const seen=[];
+  for(const c of cand){const fs=Math.max(9,Math.min(26,c.px*1.3)),text=c.el;items.set(c.i,{id:c.i,x:c.x,y:c.y,w:text.length*fs*.66,h:fs*1.1,prio:(c.was?0:1e6)+c.d,fs,text,el:text}); // geometry of every candidate, wanted or not
    if(P.length>=EL_CAP*2)continue;const k=c.was?.55:.85;if(seen.some(s=>(s.x-c.x)**2+(s.y-c.y)**2<(s.px*k)**2)){seen.push(c);continue}seen.push(c); // centre hidden behind a nearer sphere
    P.push(items.get(c.i))} // sticky: labels shown last frame outrank new ones
   acc=Core.declutter(P,{width:w,height:h,cap:EL_CAP,pad:1})}

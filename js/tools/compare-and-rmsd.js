@@ -1,5 +1,5 @@
 // js/tools/compare-and-rmsd.js: Comparison overlays: Compare molecules (table and side-by-side) and Superposition & RMSD.
-function ovClear(){grp.visible=true;cmpTags=[];lbDirty=true;while(ovg.children.length){const o=ovg.children.pop();o.dispose&&o.dispose();o.geometry.dispose();o.material.map&&o.material.map.dispose();o.material.dispose()}}
+function ovClear(){grp.visible=true;cmpTags=[];cmpEl=[];lbDirty=true;while(ovg.children.length){const o=ovg.children.pop();o.dispose&&o.dispose();o.geometry.dispose();o.material.map&&o.material.map.dispose();o.material.dispose()}}
 function ovDraw(r){ovClear();ovg.position.copy(cen).negate();const pts=(P,c)=>new THREE.Points(new THREE.BufferGeometry().setFromPoints(P.map(p=>new THREE.Vector3(p.x,p.y,p.z))),new THREE.PointsMaterial({color:c,size:Math.max(.5,rad*.02)}));
 const L=[];r.pa.forEach((a,i)=>L.push(a.x,a.y,a.z,r.moved[i].x,r.moved[i].y,r.moved[i].z));const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(L,3));
 ovg.add(pts(r.pa,0x00bcd4),pts(r.moved,0xff00ff),new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x999999})))}
@@ -13,12 +13,49 @@ function makeBS(A,bonds,orders,adj,off,R,br){const out=[],o=new THREE.Object3D()
   for(const[i,j,f,rs]of seg){const a=A[i],b=A[j],p=new THREE.Vector3(a.x+off[0]+f[0],a.y+off[1]+f[1],a.z+off[2]+f[2]),q=new THREE.Vector3(b.x+off[0]+f[0],b.y+off[1]+f[1],b.z+off[2]+f[2]),d=q.clone().sub(p),L=d.length(),mid=p.clone().add(q).multiplyScalar(.5);o.quaternion.setFromUnitVectors(up,d.normalize());o.scale.set(br*rs,L/2,br*rs);
    o.position.copy(p.clone().add(mid).multiplyScalar(.5));o.updateMatrix();cm.setMatrixAt(n,o.matrix);cm.setColorAt(n++,c.setHex(cpk(a.el)));o.position.copy(mid.clone().add(q).multiplyScalar(.5));o.updateMatrix();cm.setMatrixAt(n,o.matrix);cm.setColorAt(n++,c.setHex(cpk(b.el)))}out.push(cm)}
  return out}
-function ovSide(atoms,bonds,nameA,nameB){ovClear();const orders=Core.kekuleOrders(atoms,bonds,Core.assignBondOrdersDetailed(atoms,bonds).orders),adj=atoms.map(()=>[]);bonds.forEach(([i,j])=>{adj[i].push(j);adj[j].push(i)});
- const c=new THREE.Vector3();atoms.forEach(a=>c.add(new THREE.Vector3(a.x,a.y,a.z)));c.multiplyScalar(1/atoms.length);const rb=maxOf(atoms,a=>Math.hypot(a.x-c.x,a.y-c.y,a.z-c.z),2),Dx=rad+rb+4;ovg.position.set(0,0,0);
- const st='bs',R={bs:atomRadiusFn('bs')}[st],br={bs:.1}[st];
- makeBS(atoms,bonds,orders,adj,[Dx-c.x,-c.y,-c.z],R,br).forEach(m=>ovg.add(m));
+function ovSide(atoms,bonds,nameA,nameB,keepView){ovClear();const am=$('#asz').value,full=Core.assignBondOrdersDetailed(atoms,bonds).orders,ordK=$('#bo').checked?Core.kekuleOrders(atoms,bonds,full):full.map(()=>1),showH=$('#hh').checked;
+ // B follows the same display choices as A: hydrogens on/off, bond orders on/off, atom size mode (same radii for both, so relative sizes are comparable).
+ const idx=new Map(),A=[];atoms.forEach((a,i)=>{if(showH||(a.el||a.element)!=='H'){idx.set(i,A.length);A.push(a)}});const bk=[],ord=[];bonds.forEach(([i,j],k)=>{if(idx.has(i)&&idx.has(j)){bk.push([idx.get(i),idx.get(j)]);ord.push(ordK[k])}});
+ const adj=A.map(()=>[]);bk.forEach(([i,j])=>{adj[i].push(j);adj[j].push(i)});
+ const c=new THREE.Vector3();A.forEach(a=>c.add(new THREE.Vector3(a.x,a.y,a.z)));c.multiplyScalar(1/A.length);const rb=maxOf(A,a=>Math.hypot(a.x-c.x,a.y-c.y,a.z-c.z),2),R=atomRadiusFn(am),br=.1,mr=Math.max(...A.map(a=>R(a))),Dx=rad+rb+3+2*mr,off=[Dx-c.x,-c.y,-c.z];ovg.position.set(0,0,0);
+ makeBS(A,am==='sf'?[]:bk,ord,adj,off,R,br).forEach(m=>ovg.add(m));
+ cmpEl=A.map(a=>({el:a.el||a.element,wx:a.x+off[0],wy:a.y+off[1],wz:a.z+off[2]}));   // element labels for B (labels.js)
  cmpTags=[{p:[0,rad*.9+1,0],text:'A · '+dn(nameA).slice(0,30),off:4},{p:[Dx,rb*.9+1,0],text:'B · '+dn(nameB).slice(0,30),off:4}];refreshLabels();
- const r0=rad;rad=Dx+rb;fit();rad=r0;cam.position.x+=Dx/2;if(ctl){ctl.target.x=Dx/2;ctl.update()}}
+ if(!keepView){const r0=rad;rad=Dx+rb+mr;fit();rad=r0;cam.position.x+=Dx/2;if(ctl){ctl.target.x=Dx/2;ctl.update()}}}
+// ---------- quick side-by-side comparison ----------
+// Toolbar button (or C), or drag a molecule from the library onto the viewer: B is drawn beside the molecule shown (A) with the same display choices, element labels,
+// bond orders and sizes, and a card compares formula, size, weight, bonds and the MEASURED molecular geometry. The full property table stays in Analysis tools.
+let cmpData=null,cmpTok=0;
+const cmpAll=()=>[...LIB,...imported];
+function cmpReset(){cmpTok++;cmpB=null;cmpData=null;cmpPick=false;if($('#cmc')){$('#cmc').style.display='none';$('#cqb').style.display='none';$('#dz').style.display='none'}syncCmt()}
+function syncCmt(){const b=$('#cmt');if(!b)return;const on=!!cmpB||cmpPick;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.title=on?'Exit comparison (C)':'Compare molecules (C)';b.setAttribute('aria-label',on?'Exit comparison':'Compare molecules')}
+function cmpStart(){if(!mol)return;if(cmpB||cmpPick){cmpExit();return}cmpPick=true;const o=cmpAll().filter(e=>e!==mol.entry).map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
+ $('#cqb').innerHTML=`Compare <b>${esc(mol.entry.name)}</b> with <select id="cqs" aria-label="Second molecule"><option value="">choose…</option>${o}</select> or click a molecule in the library, or drag one onto the viewer. <button id="cqx">Cancel</button>`;$('#cqb').style.display='flex';syncCmt()}
+function cmpExit(){const was=!!cmpB;cmpReset();if(was){ovClear();fit()}lbDirty=true}
+async function cmpWith(eB){if(!mol)return;if(eB===mol.entry){toast('That molecule is already shown. Pick a different one to compare.');return}const my=++cmpTok;
+ try{const d=await dataOf(eB);if(my!==cmpTok)return;cmpB=eB;cmpPick=false;$('#cqb').style.display='none';d.bonds=d.bonds||computeBonds(d.atoms);cmpData=d;cmpData.info=null;cmpDraw(false);syncCmt()}catch(x){toast('Could not load '+eB.name+': '+x.message)}}
+function cmpDraw(keep){ovSide(cmpData.atoms,cmpData.bonds,mol.entry.name,cmpB.name,keep);ccShow()}
+function cmpRedraw(){if(cmpB&&cmpData&&mol)cmpDraw(true)}   // display options changed: redraw B the same way, camera untouched
+function cmpInfo(atoms,bonds,e){const orders=Core.assignBondOrdersDetailed(atoms,bonds).orders,lp=atoms.map(()=>0);
+ if(!(e&&e.noH)){try{const dr=Layout2D.drawnOrdersAndCharges(atoms,bonds,orders);LonePairs.computeLonePairs(atoms,bonds,dr.orders,{charges:dr.charge}).forEach(l=>lp[l.atom]++)}catch(x){}}
+ return{p:Core.molProps(atoms.map(a=>({...a,element:a.element||a.el}))),g:e&&e.noH?{text:['schematic model: no real atoms'],partial:false}:Core.geometrySummary(atoms,bonds,lp),bonds:bonds.length}}
+function ccShow(){const c=$('#cmc');if(!cmpB||!mol)return;const f=(v,n=2)=>v==null?'n/a':v.toFixed(n);
+ const ia=cmpInfo(mol.atoms,mol.bonds,mol.entry),ib=cmpData.info||(cmpData.info=cmpInfo(cmpData.atoms,cmpData.bonds,cmpB));
+ const geo=i=>{const L=i.g.text.slice(0,6).map(t=>`<div>${esc(t)}</div>`).join('')+(i.g.text.length>6?`<div>+${i.g.text.length-6} more</div>`:'');return(L||'<div>—</div>')+(i.g.partial?'<div style="color:var(--mu)">heavy atoms only: neighbours incomplete</div>':'')};
+ const row=(n,a,b,cls)=>`<tr><td>${n}</td><td${cls?` class="${cls}"`:''}>${a}</td><td${cls?` class="${cls}"`:''}>${b}</td></tr>`;
+ const opts=cmpAll().filter(e=>e!==mol.entry).map(e=>`<option value="${esc(e.id)}"${e===cmpB?' selected':''}>${esc(e.name)}</option>`).join('');
+ c.innerHTML=`<div class="cch"><b>Side by side</b><select class="ccsel" aria-label="Change B" title="Change B">${opts}</select><button class="ccsw" title="Swap A and B">⇄</button><button class="ccx" title="Exit comparison (C)" aria-label="Exit comparison">×</button></div>`
+  +`<table><tr><th></th><th>A · ${esc(dn(mol.entry.name).slice(0,22))}</th><th>B · ${esc(dn(cmpB.name).slice(0,22))}</th></tr>`
+  +row('Formula',esc(ia.p.formula),esc(ib.p.formula))+row('Atoms',`${ia.p.atomCount} (${ia.p.hydrogens} H)`,`${ib.p.atomCount} (${ib.p.hydrogens} H)`)+row('Mol. weight',f(ia.p.molecularWeight),f(ib.p.molecularWeight))+row('Bonds',ia.bonds,ib.bonds)
+  +row('Geometry<br><small>measured angles</small>',geo(ia),geo(ib),'ccg')+'</table>'
+  +`<div class="ccf"><span>Same sizes, labels and bond orders as the main view.</span><button class="ccfull" title="Open the full property table">Full table…</button></div>`;c.style.display='block'}
+function dzShow(on){const z=$('#dz');if(!z)return;if(on&&mol){z.textContent='Drop to compare with '+dn(mol.entry.name);z.style.display='flex'}else z.style.display='none'}
+const isMolDrag=e=>[...(e.dataTransfer&&e.dataTransfer.types||[])].includes('application/x-laura-mol');
+$('#cmt').onclick=cmpStart;
+$('#cqb').addEventListener('change',e=>{if(e.target.id==='cqs'&&e.target.value)cmpWith(cmpAll().find(x=>x.id===e.target.value))});$('#cqb').addEventListener('click',e=>{if(e.target.id==='cqx')cmpExit()});
+$('#cmc').addEventListener('change',e=>{if(e.target.classList.contains('ccsel'))cmpWith(cmpAll().find(x=>x.id===e.target.value))});
+$('#cmc').addEventListener('click',e=>{if(e.target.closest('.ccx'))cmpExit();else if(e.target.closest('.ccsw')){const a=mol.entry,b=cmpB;load(b).then(()=>cmpWith(a))}else if(e.target.closest('.ccfull')){const b=cmpB;$('#cmp').onclick();$('#cpb').value=b.id;$('#cgo').onclick()}});
+{const b0=build;build=function(){b0.apply(this,arguments);cmpRedraw()}}   // keep B in step with hydrogens / bond orders / atom size
 $('#cmp').onclick=()=>{if(!need())return;const all=[...LIB,...imported],o=sel=>all.map(e=>`<option value="${esc(e.id)}"${e===sel?' selected':''}>${esc(e.name)}</option>`).join(''),other=all.find(e=>e!==mol.entry)||mol.entry;let rows=null;
 modal(tdoc('cmp')+`<b>Compare molecules</b><div class="kv">Descriptive properties computed from the coordinates of each entry. This is a property comparison, not a chemical-similarity score or a statement about biological equivalence.</div>
 <p>A <select id="cpa" style="width:auto;max-width:44%">${o(mol.entry)}</select> B <select id="cpb" style="width:auto;max-width:44%">${o(other)}</select> <label><input type="checkbox" id="cpw" checked> exclude water (HOH)</label></p>
@@ -33,7 +70,7 @@ const w=[];for(const[n,X]of[['A',A],['B',B]]){if(X.p.hydrogensLikelyMissing)w.pu
 $('#cout').innerHTML=`<table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="text-align:left"><th></th><th>A</th><th>B</th><th>B − A</th></tr>`+rows.map(r=>`<tr style="border-top:1px solid var(--bd)"><td>${esc(r[0])}</td><td style="color:var(--tx)">${esc(r[1])}</td><td style="color:var(--tx)">${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')+'</table>'+(w.length?'<p>⚠ '+w.map(esc).join('<br>⚠ ')+'</p>':'')+'<p>Macromolecule values cover only atoms present in the file (not SEQRES or unobserved residues). Bond counts are inferred from covalent radii.</p>';
 rows.meta={A:A.e.name,B:B.e.name};rows.A=A;rows.B=B}catch(x){$('#cout').textContent='Error: '+x.message}};
 $('#ccsv').onclick=()=>{if(!rows)return toast('Press Compare first.');const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';save('molecule_comparison.csv',[['property','A: '+rows.meta.A,'B: '+rows.meta.B,'B-A'].map(q).join(',')].concat(rows.map(r=>r.map(q).join(','))).concat([q('generated by LAURA '+new Date().toISOString()+' (descriptive properties only)')]).join('\n'),'text/csv')};
-$('#cside').onclick=async()=>{try{if(!rows)await $('#cgo').onclick();if(!rows)return;if(mol.entry!==rows.A.e)await load(rows.A.e);modal();ovSide(rows.B.atoms,rows.B.bonds,rows.A.e.name,rows.B.e.name);toast('B is drawn beside A in the same style. Load any molecule, or use RMSD → Clear overlay, to remove it.',6000)}catch(x){toast(x.message)}}};
+$('#cside').onclick=async()=>{try{if(!rows)await $('#cgo').onclick();if(!rows)return;if(mol.entry!==rows.A.e)await load(rows.A.e);modal();await cmpWith(rows.B.e);toast('B is drawn beside A in the same style. Press C or the compare button to exit.',6000)}catch(x){toast(x.message)}}};
 $('#rm').onclick=()=>{if(!need())return;const all=[...LIB,...imported],chs=A=>[...new Set(A.filter(a=>!a.hetero).map(a=>a.chain))],opt=A=>chs(A).map(c=>`<option value="${esc(c)}">${esc(c||'(blank)')}</option>`).join('');let B=null,last=null;
 modal(tdoc('rm')+`<b>Structure superposition &amp; RMSD</b><div class="kv">A = current structure (fixed). B is moved onto A by the least-squares rigid rotation + translation (Horn/Kabsch). RMSD is reported only over the atoms that were paired, so always read it together with the pair count.</div>
 <p>B <select id="rb" style="width:auto">${all.map(e=>`<option value="${esc(e.id)}"${e===mol.entry?' selected':''}>${esc(e.name)}</option>`).join('')}</select> chain A <select id="rca" style="width:auto">${opt(mol.atoms)}</select> chain B <select id="rcb" style="width:auto"></select></p>

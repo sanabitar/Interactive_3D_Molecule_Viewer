@@ -10,7 +10,7 @@ if(ren){ren.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault(
 scene.add(new THREE.AmbientLight(0xffffff,.65));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(1,1.5,2);cam.add(dl);scene.add(cam);
 const ctl=ren&&new THREE.OrbitControls(cam,ren.domElement);if(ctl){ctl.enableDamping=true;ctl.autoRotateSpeed=1}
 const grp=new THREE.Group();scene.add(grp);const ovg=new THREE.Group();scene.add(ovg);
-let mol=null,cen=new THREE.Vector3(),rad=5,vis=[],visBase=[],chainLab=[],cLab=[],cmpTags=[],aMesh=null,sel=[],selG=new THREE.Group(),tok=0,ro={},hl=[],lastC=null;grp.add(selG);
+let mol=null,cen=new THREE.Vector3(),rad=5,vis=[],visBase=[],chainLab=[],cLab=[],cmpTags=[],cmpEl=[],cmpB=null,cmpPick=false,aMesh=null,sel=[],selG=new THREE.Group(),tok=0,ro={},hl=[],lastC=null;grp.add(selG);
 function setBg(){scene.background=new THREE.Color(getComputedStyle(vp).backgroundColor)}
 function size(){if(!ren)return;const w=vp.clientWidth,h=vp.clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
 new ResizeObserver(size).observe(vp);

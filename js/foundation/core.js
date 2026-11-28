@@ -226,6 +226,19 @@ function kekuleOrders(atoms,bonds,orders){const out=orders.slice(),ar=[];bonds.f
    const go=idx=>{if(cur.length>best.length)best=cur.slice();if(best.length===want||++steps>2e5)return;for(let p=idx;p<free.length;p++){const u=free[p];if(used.has(u))continue;used.add(u);for(const[v,k]of adj.get(u)){if(used.has(v)||skip(v))continue;used.add(v);cur.push(k);go(p+1);cur.pop();used.delete(v);if(best.length===want||steps>2e5)break}used.delete(u);if(best.length===want||steps>2e5)return}};go(0);return{best,want}};
   const pyrrole=n=>elOf(atoms[n])==='N'&&deg[n]>=3;let r=match(pyrrole);if(r.best.length<r.want)r=match(()=>false);r.best.forEach(k=>{out[k]=2});c.edges.forEach(k=>{if(out[k]===1.5)out[k]=1})}
  return out}
+// Molecular geometry from the coordinates (measured, not assumed): for every atom with 2 or more neighbours, classify the arrangement of its neighbours from the
+// real bond angles (2: linear / bent; 3: trigonal planar / trigonal pyramidal; 4: tetrahedral / square planar; 5 and 6: bipyramidal / octahedral) and group by element,
+// geometry and lone-pair count. lp: lone-pair count per atom index (or null). Returns {groups:[{el,geom,count,angle,lp}],text:[...lines]}, most common first.
+// Without hydrogens (heavy-atom-only models) the neighbours of C, N and O are incomplete, so the result is flagged partial.
+function geometrySummary(atoms,bonds,lp){const nb=atoms.map(()=>[]);bonds.forEach(([i,j])=>{nb[i].push(j);nb[j].push(i)});
+ const ang=(i,j,k)=>{const a=atoms[i],b=atoms[j],c=atoms[k],u=[a.x-b.x,a.y-b.y,a.z-b.z],v=[c.x-b.x,c.y-b.y,c.z-b.z],m=Math.hypot(...u)*Math.hypot(...v);return m?Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1]+u[2]*v[2])/m)))*180/Math.PI:0};
+ const G=new Map(),hasH=atoms.some(a=>elOf(a)==='H');
+ atoms.forEach((a,i)=>{const N=nb[i],n=N.length;if(n<2)return;const A=[];for(let p=0;p<n;p++)for(let q=p+1;q<n;q++)A.push(ang(N[p],i,N[q]));const mean=A.reduce((s,x)=>s+x,0)/A.length;let g;
+  if(n===2)g=mean>=170?'linear':'bent';else if(n===3)g=A.reduce((s,x)=>s+x,0)>=354?'trigonal planar':'trigonal pyramidal';else if(n===4)g=A.filter(x=>x>165).length>=2?'square planar':'tetrahedral';else if(n===5)g='trigonal bipyramidal';else if(n===6)g='octahedral';else g=n+'-coordinate';
+  const l=lp?lp[i]||0:0,key=elOf(a)+'|'+g+'|'+l,e=G.get(key)||{el:elOf(a),geom:g,lp:l,count:0,sum:0};e.count++;e.sum+=mean;G.set(key,e)});
+ const groups=[...G.values()].map(e=>({el:e.el,geom:e.geom,lp:e.lp,count:e.count,angle:e.sum/e.count})).sort((p,q)=>q.count-p.count||p.el.localeCompare(q.el));
+ const text=groups.map(g=>`${g.el} ${g.geom}${g.count>1?' ×'+g.count:''} (${g.angle.toFixed(1)}°${g.lp?', '+g.lp+' lone pair'+(g.lp>1?'s':''):''})`);
+ return{groups,text,partial:!hasH&&atoms.some(a=>'CNO'.includes(elOf(a)))}}
 // Hybridization for C, N, O only (others null). N/O attached to an unsaturated carbon are treated as sp2 (conjugation, e.g. amide N, phenol O).
 function hybridization(atoms,bonds,orders){const adj=atoms.map(()=>[]);bonds.forEach(([i,j],k)=>{adj[i].push([j,orders[k]]);adj[j].push([i,orders[k]])});
  const unsatC=i=>elOf(atoms[i])==='C'&&adj[i].some(([,o])=>o>1);
@@ -306,7 +319,7 @@ function declutter(items,{width=1000,height=700,pad=3,cap=80}={}){const order=it
 // Label text: real atom name (+ residue) for imported/protein atoms; element symbol for generated molecules whose "names" are just running numbers (C1, O2...).
 function labelText(a){const el=a.element||a.el||'';if(a.autoName)return el;const res=a.resName&&a.resSeq!==undefined&&a.resSeq!==0?` ${a.resName}${a.resSeq}${a.iCode||''}${a.chain?':'+a.chain:''}`:'';return (a.name||el)+res}
 
-return{parsePDB,parseMmCIF,parseStructure,ParseError,residueKey,distance,angle,dihedral,ligandContacts,alignGlobal,chainSequence,phiPsi,caContactMap,superpose,compareStructures,zmatrix,peptide,transformAtoms,RAMA_REGIONS,ramaRegion,ramaSummary,hillFormula,molProps,assignBondOrders,assignBondOrdersDetailed,kekuleOrders,hybridization,geometryCheck,validateSession,SESSION_MAX_CHARS,shortcutAllowed,framing,declutter,labelText,projectPlane,cleanName,models:{seq3,MODEL_SEQ,alphaHelix,helixLoopHelix,betaHairpin,ramaTestPeptide,antiparallelHelixPair}}})();
+return{parsePDB,parseMmCIF,parseStructure,ParseError,residueKey,distance,angle,dihedral,ligandContacts,alignGlobal,chainSequence,phiPsi,caContactMap,superpose,compareStructures,zmatrix,peptide,transformAtoms,RAMA_REGIONS,ramaRegion,ramaSummary,hillFormula,molProps,assignBondOrders,assignBondOrdersDetailed,kekuleOrders,geometrySummary,hybridization,geometryCheck,validateSession,SESSION_MAX_CHARS,shortcutAllowed,framing,declutter,labelText,projectPlane,cleanName,models:{seq3,MODEL_SEQ,alphaHelix,helixLoopHelix,betaHairpin,ramaTestPeptide,antiparallelHelixPair}}})();
 function parseXYZ(t){const L=t.split(/\r?\n/),n=parseInt(L[0]);if(!(n>0))throw Error('First line of an XYZ file must be the atom count.');const atoms=[];
 for(let i=0;i<n;i++){const p=(L[i+2]||'').trim().split(/\s+/),x=+p[1],y=+p[2],z=+p[3];if(p.length<4||[x,y,z].some(isNaN))throw Error('Bad XYZ line '+(i+3));const el=p[0][0].toUpperCase()+p[0].slice(1).toLowerCase();atoms.push({el,x,y,z,serial:i+1,name:el+(i+1),res:'',resi:0,chain:''})}return{atoms}}
 function parseFile(name,text){const ext=name.split('.').pop().toLowerCase();let r;
