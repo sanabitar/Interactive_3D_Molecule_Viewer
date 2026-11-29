@@ -25,3 +25,4 @@ body.pm #sc{display:none!important}
 #cmc .ccf{display:flex;align-items:center;gap:8px;margin-top:6px;color:var(--mu)}#cmc .ccf span{flex:1}
 #dz{position:absolute;inset:8px;display:none;align-items:center;justify-content:center;text-align:center;border:3px dashed var(--ac);border-radius:14px;background:color-mix(in srgb,var(--ac) 10%,transparent);font-weight:700;font-size:16px;color:var(--ac);pointer-events:none;z-index:5}
 body.pm #cmc,body.pm #cqb,body.pm #dz{display:none!important}
+#mq{position:absolute;display:none;z-index:4;pointer-events:none;border:1.5px dashed var(--ac);background:color-mix(in srgb,var(--ac) 14%,transparent);border-radius:3px}#mq.rm{border-color:#d33;background:rgba(211,51,51,.14)}

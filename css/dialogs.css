@@ -27,4 +27,4 @@ input[type=checkbox],input[type=radio]{accent-color:var(--ac)}
 .help-content p{margin:0 0 16px}
 .help-content p>b:first-child{font-size:14px;font-weight:750;color:var(--ac)}
 .help-content hr{border:0;border-top:1px solid var(--bd);margin:22px 0 16px}
-
+#infomodal .s .d+.n{margin-top:18px}

@@ -34,7 +34,7 @@ function elementLabels(w,h){if(elMol!==mol){ELB.textContent='';elNodes.clear();e
  for(const[id,n]of elNodes){if(elShown.has(id))continue;if(!n._t){n._t=now;n.style.opacity='0'}else if(now-n._t>400){n.remove();elNodes.delete(id)}if(elNodes.has(id))lbDirty=true} // keep running until faded labels are gone
 }
 function drawSel(){drawSel0();refreshLabels()}
-function refreshSel(){if($('#so').checked&&!sel.length){$('#so').checked=false;build();fit();return}if($('#so').checked)build();else drawSel()}
+function refreshSel(){if($('#so').checked&&!sel.length){$('#so').checked=false;build();fit();return}if($('#so').checked){build();focusSel()}else drawSel()}
 function refreshLabels(){const it=[];if(mol){if(ro.st==='tb')chainLab.forEach(c=>it.push({p:c.p,text:c.text,cls:'chain',prio:0}));cLab.forEach(c=>it.push({p:c.p,text:c.text,cls:'contact',prio:c.prio??1,off:c.off||0}));
  if($('#lb').checked){const n=sel.length,step=n>4000?Math.ceil(n/4000):1;for(let k=0;k<n;k+=step){const a=mol.atoms[sel[k]];it.push({p:[a.x-cen.x,a.y-cen.y,a.z-cen.z],text:Core.labelText(a),cls:'',prio:2})}}else if(sel.length<=12&&ro.st==='bs')sel.forEach(i=>{const a=mol.atoms[i];it.push({p:[a.x-cen.x,a.y-cen.y,a.z-cen.z],text:atomTag(a),cls:'selx',prio:2})})}
  cmpTags.forEach(c=>it.push({p:c.p,text:c.text,cls:'tag',prio:-3,off:c.off||0}));lbItems=it;lbDirty=true}

@@ -21,7 +21,7 @@ js/                  the application: classic scripts in a fixed load order (see
   app/ tools/ ui/    loading, session, imports, export | analysis dialogs, 2D view, compare, help | panels, header, lightbox
   main.js            wiring and START-UP (loaded last)
   generated/         hydrogens.js, lonepairs.js, layout2d.js, labs.js: BUILT from src/ by tools/build_viewer.mjs (do not edit)
-src/core/            pure logic (parsers, analysis, labs' cores, layout2d.mjs = 2D structure diagrams, hydrogens.mjs = valence-based H placement, lonepairs.mjs = lone-pair counts and directions)
+src/core/            pure logic (parsers, analysis, radii.mjs = vdW and covalent radii, labs' cores, layout2d.mjs = 2D structure diagrams, hydrogens.mjs = valence-based H placement, lonepairs.mjs = lone-pair counts and directions)
 src/labs/            lab UIs: mirror, bond rotation (+ energy panel), sugar, chair, electron
 tests/               *.test.mjs (npm test), helpers/, fixtures/, browser/ (Playwright), blender_mock_check.py, perf_import.py
 tools/               build_viewer.mjs, make_fixtures.mjs, fetch_real_fixtures.sh
@@ -39,3 +39,11 @@ Viewer controls (v2.0): the details panel starts closed; a small tab on the inne
 Lone pairs (v2.0): **Show lone pairs** (Display Options, off by default) draws lone electron pairs in Ball and stick view as translucent purple lobes with two electron dots; they are not atoms. Counts come from valence (water O 2, ammonia N 1, carbonyl O 2, amine N 1), directions from the real geometry (tetrahedral, in-plane for C=O and pyridine N, perpendicular to the plane for aniline/amide N), and atoms that look short of bonds are skipped rather than guessed. `tests/lonepairs.test.mjs` checks every built-in molecule against its Lewis structure.
 
 Atom size and aromatic bonds (v2.1): Display Options has an **Atom size** choice (Ball and stick, Covalent radii, Space-filling) using published vdW and covalent radii (`src/core/radii.mjs`); aromatic rings are drawn as alternating single/double (Kekulé) bonds in 3D and 2D. Details in docs/VERSION-v2.1.md.
+
+Viewer and selection (v2.1): the toolbar above the molecule has one-click toggles for **hydrogens (H)**, **lone pairs (L)** and **element labels (E)**, plus **compare (C)**. Clicking an atom selects it; **Shift + drag** draws a box that adds every atom inside it (**Shift + Alt + drag** removes them). A card at the bottom left shows the last selected atom (element, atom number, bonds with their orders, hybridization, and distance / angle / dihedral for 2 to 4 atoms) without opening the details panel; Scientific details stays collapsible in the panel. With **Selected only** on, the view refits to the remaining atoms whenever the selection changes.
+
+Compare (v2.1): the compare button (or C), or dragging a molecule name from the library onto the viewer, draws a second molecule beside the current one with the same labels, bond orders, hydrogens and atom sizes, and a card with formula, atoms, weight, bonds and the molecular geometry measured from the coordinates (`Core.geometrySummary`). Full table and CSV stay under Analysis tools.
+
+Labs (v2.1): the Mirror lab rotates and moves each copy by hand, overlays them with live red halos on atoms that do not match, and marks stereocentres; the Bond rotation lab is larger and has an energy curve for ethane and the methanol C–O bond (`src/core/energy-core.mjs`); the Sugar and Chair labs were checked for scientific accuracy (chair substituent bond lengths fixed). The About credits list Assistant Professors Nathalie Hayeck and Ali Yassin.
+
+Line endings: `src/**/*.mjs` and `tests/*.mjs` use LF; `index.html`, `css/`, `js/` and `tests/browser/*.py` use CRLF, as in v2.0. Details of every v2.1 change are in docs/VERSION-v2.1.md.

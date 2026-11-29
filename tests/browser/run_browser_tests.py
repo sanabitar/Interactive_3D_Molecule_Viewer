@@ -474,6 +474,32 @@ def _(pw):
     L('.clplus').click();ok('4.50 kJ/mol' in pg.inner_text('#confLab .envalue'),'methanol eclipsed is 4.5 kJ/mol: '+pg.inner_text('#confLab .envalue'));closed()
     opened('ethanol');ok(pg.inner_text('#confLab .entitle')=='Conformational energy' and 'No energy model' in pg.inner_text('#confLab .envalue'),'ethanol: rotation works, no curve');ok(pg.locator('#confLab .clbond option').count()==2 and not any(o.endswith('energy curve') for o in pg.evaluate("[...document.querySelectorAll('#confLab .clbond option')].map(o=>o.textContent)")),'ethanol bonds are listed without a curve');closed();pg._b.close()
 
+@case('69 Shift+drag box-select (add), Shift+Alt+drag (remove); Selected only refits when the selection shrinks; new element-labels icon; Info lists Ali Yassin under Nathalie Hayeck')
+def _(pw):
+    pg=new_page(pw,panel=False);sel_mol(pg,'pep_alpha');pg.wait_for_timeout(300);bb=pg.locator('#vp canvas').first.bounding_box()
+    x0,y0,x1,y1=bb['x']+20,bb['y']+70,bb['x']+bb['width']-20,bb['y']+bb['height']-20
+    def box(shift=True,alt=False,a=(x0,y0),b=(x1,y1)):
+        if shift:pg.keyboard.down('Shift')
+        if alt:pg.keyboard.down('Alt')
+        pg.mouse.move(*a);pg.mouse.down();pg.mouse.move(b[0],b[1],steps=6);ok(pg.is_visible('#mq') if (shift and (abs(a[0]-b[0])>5)) else True,'the selection box is drawn');pg.mouse.up()
+        if alt:pg.keyboard.up('Alt')
+        if shift:pg.keyboard.up('Shift')
+        pg.wait_for_timeout(120)
+    n=pg.evaluate("vis.length");ok(n>20 and pg.evaluate("sel.length")==0,'start: nothing selected')
+    pg.mouse.move(x0,y0);pg.mouse.down();pg.mouse.move(x1,y1,steps=5);pg.mouse.up();ok(pg.evaluate("sel.length")==0,'a plain drag does not select (it rotates)')
+    box();ok(pg.evaluate("sel.length")==n,'Shift+drag over the whole viewer adds every visible atom: %s of %s'%(pg.evaluate("sel.length"),n));ok(not pg.is_visible('#mq') and pg.evaluate("ctl.enabled")==True,'box removed and rotation controls restored')
+    ok(pg.is_visible('#sc'),'the selection card is shown')
+    box(alt=True);ok(pg.evaluate("sel.length")==0,'Shift+Alt+drag removes them again')
+    # Selected only: deselecting refits the view to the remaining atoms
+    box();pg.evaluate("()=>{const c=document.querySelector('#so');c.checked=true;c.dispatchEvent(new Event('change'))}");pg.wait_for_timeout(150)
+    d1=pg.evaluate("cam.position.length()");ok(pg.evaluate("vis.length")==n,'selected only shows all %s selected atoms'%n)
+    pg.evaluate("()=>{sel=sel.slice(0,3);refreshSel()}");pg.wait_for_timeout(150)
+    d2=pg.evaluate("cam.position.length()");ok(pg.evaluate("vis.length")==3 and d2<d1*.6,'deselecting refits the view to the remaining atoms: camera distance %.1f -> %.1f'%(d1,d2))
+    pg.evaluate("()=>{sel=sel.slice(0,2);refreshSel()}");pg.wait_for_timeout(100);ok(pg.evaluate("vis.length")==2,'and again for 2 atoms')
+    ok(pg.evaluate("!!document.querySelector('#elt svg circle')") and pg.evaluate("!document.querySelector('#elt svg path').getAttribute('d').startsWith('M4 18')"),'element labels button has the tag icon')
+    pg.click('#inf');pg.wait_for_selector('#infomodal',state='visible');t=pg.inner_text('#infomodal');a=t.index('Nathalie Hayeck');b=t.index('Ali Yassin');c=t.index('Sana Bitar')
+    ok(a<b<c and 'Assistant Professor Ali Yassin' in t and 'Physical Sciences Department' in t[b:c],'Info: Ali Yassin is listed under Nathalie Hayeck: '+t[a:c][:260].replace('\n',' | '));pg._b.close()
+
 @case('58 sessions saved with the removed styles still load: stick/wireframe/space-filling become Ball and stick, backbone/tube become Chains')
 def _(pw):
     import json,tempfile
