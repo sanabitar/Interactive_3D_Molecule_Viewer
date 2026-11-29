@@ -439,6 +439,41 @@ def _(pw):
     pg.evaluate("()=>{const e=document.querySelector('#asz');e.value='sf';e.dispatchEvent(new Event('change'))}");pg.wait_for_timeout(200);ok(pg.evaluate("ovg.children.every(m=>m.userData.tag!=='B-bonds')"),'space-filling: no bond cylinders for B either')
     pg.keyboard.press('c');ok(pg.evaluate("cmpB")is None and not pg.is_visible('#cmc') and pg.evaluate("cmpEl.length")==0,'C exits and clears B')
     pg.keyboard.press('c');pg.select_option('#cqs','benzene');pg.wait_for_function("cmpB&&cmpB.name==='Benzene'",timeout=4000);sel_mol(pg,'water');ok(pg.evaluate("cmpB")is None and not pg.is_visible('#cmc'),'loading a molecule ends the comparison');pg._b.close()
+@case('67 Mirror Lab: large views; rotate / move each copy by hand; overlay with live red halos on atoms that do not match; stereocentre named; Check superimposability; Reset; closes cleanly')
+def _(pw):
+    pg=new_page(pw,panel=False);L=lambda s:pg.locator('#mirrorLab '+s);res=lambda:pg.inner_text('#mirrorLab .mlresult')
+    def opened(mid):
+        sel_mol(pg,mid);pg.wait_for_timeout(300);pg.click('button[aria-label="Mirror lab"]');pg.wait_for_selector('#mirrorLab .mlcheck')
+    def closed():
+        pg.click('#mirrorLab .mlclose');pg.wait_for_function("!document.querySelector('#mirrorLab')",timeout=5000)
+    opened('alanine');ok('stereocentre: C2' in pg.inner_text('#mirrorLab .mlname'),'stereocentre named: '+pg.inner_text('#mirrorLab .mlname'))
+    bb=L('canvas').nth(1).bounding_box();ok(bb['height']>=480 and bb['width']>=500,'molecule views should be large: %s'%bb)
+    L('.mloverlay').click();ok(L('.mloverlay').get_attribute('aria-pressed')=='true' and 'do not match' in res(),'overlay live status: '+res())
+    before=res();cx,cy=bb['x']+bb['width']/2,bb['y']+bb['height']/2
+    for k in range(4):pg.mouse.move(cx,cy);pg.mouse.down();pg.mouse.move(cx+110+k*25,cy+35,steps=4);pg.mouse.up()
+    ok(res()!=before and 'of 13 atoms' in res(),'dragging the mirror updates the live match status: '+res())
+    ok(pg.evaluate("document.querySelectorAll('#mirrorLab canvas').length")==2,'two views')
+    L('.mlcheck').click();ok(res().startswith('Not superimposable') and 'RMSD' in res() and 'red:' in res(),'check on a chiral molecule: '+res())
+    L('.mlreset').click();ok(res()=='' and L('.mloverlay').get_attribute('aria-pressed')=='false','reset clears the overlay and the text');closed()
+    opened('methane');ok('no stereocentre' in pg.inner_text('#mirrorLab .mlname'),'methane has no stereocentre');L('.mlcheck').click();ok(res().startswith('Superimposable'),'methane is superimposable: '+res());closed()
+    opened('water');L('.mloverlay').click();ok('All atoms sit on a matching atom' in res(),'water mirrors onto itself immediately: '+res());closed();pg._b.close()
+
+@case('68 Bond Rotation Lab: larger molecule and Newman projection; energy curve for ethane (unchanged) and the methanol C-O bond; none for other bonds; the bond list says which have a curve')
+def _(pw):
+    pg=new_page(pw,panel=False);L=lambda s:pg.locator('#confLab '+s)
+    def opened(mid):
+        sel_mol(pg,mid);pg.wait_for_timeout(300);pg.click('button[aria-label="Bond rotation"]');pg.wait_for_selector('#confLab .clbond')
+    def closed():
+        pg.click('#confLab .clclose');pg.wait_for_function("!document.querySelector('#confLab')",timeout=5000)
+    opened('ethane');ok('ethane teaching model' in pg.inner_text('#confLab .entitle') and 'staggered energy minimum' in pg.inner_text('#confLab .envalue'),'ethane keeps its energy diagram')
+    ok(L('.clbond option').first.inner_text().endswith('energy curve'),'bond list marks the bond with a curve')
+    bb=L('canvas').bounding_box();sv=L('.clsvg').bounding_box();ok(bb['height']>=450 and sv['height']>=450,'3D view and Newman projection are large: %s %s'%(bb['height'],sv['height']))
+    ok(pg.get_attribute('#confLab .clsvg','viewBox')=='0 0 520 520' and pg.evaluate("[...document.querySelectorAll('#confLab .clsvg circle')].some(c=>+c.getAttribute('r')>=70)"),'Newman circle is drawn at the larger scale')
+    L('.clplus').click();ok('12.00 kJ/mol' in pg.inner_text('#confLab .envalue') and 'eclipsed' in pg.inner_text('#confLab .envalue'),'ethane +60 deg is eclipsed (12 kJ/mol): '+pg.inner_text('#confLab .envalue'));closed()
+    opened('methanol');ok('methanol' in pg.inner_text('#confLab .entitle'),'methanol has an energy curve: '+pg.inner_text('#confLab .entitle'));ok('0.00 kJ/mol' in pg.inner_text('#confLab .envalue'),'loaded methanol is staggered')
+    L('.clplus').click();ok('4.50 kJ/mol' in pg.inner_text('#confLab .envalue'),'methanol eclipsed is 4.5 kJ/mol: '+pg.inner_text('#confLab .envalue'));closed()
+    opened('ethanol');ok(pg.inner_text('#confLab .entitle')=='Conformational energy' and 'No energy model' in pg.inner_text('#confLab .envalue'),'ethanol: rotation works, no curve');ok(pg.locator('#confLab .clbond option').count()==2 and not any(o.endswith('energy curve') for o in pg.evaluate("[...document.querySelectorAll('#confLab .clbond option')].map(o=>o.textContent)")),'ethanol bonds are listed without a curve');closed();pg._b.close()
+
 @case('58 sessions saved with the removed styles still load: stick/wireframe/space-filling become Ball and stick, backbone/tube become Chains')
 def _(pw):
     import json,tempfile

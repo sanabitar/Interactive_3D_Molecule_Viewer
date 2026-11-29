@@ -24,3 +24,15 @@ export function checkMirror(atoms,bonds,orders=[],{limit=50000,tolerance=0.02}={
  visit(0);
  return {matched,complete,best,visits,tolerance,mirror};
 }
+// Atom classes by iterative refinement (Morgan-style): two atoms share a class only if their element and, recursively, their neighbours (with bond orders) match.
+export function atomClasses(atoms,bonds,orders=[],rounds=6){const nb=atoms.map(()=>[]);bonds.forEach(([i,j],k)=>{const o=orders[k]||1;nb[i].push([j,o]);nb[j].push([i,o]);});
+ let cls=atoms.map(a=>a.element||a.el);
+ for(let r=0;r<rounds;r++){const ids=new Map();cls=cls.map((c,i)=>{const s=c+'('+nb[i].map(([j,o])=>cls[j]+':'+o).sort().join(',')+')';if(!ids.has(s))ids.set(s,'#'+ids.size);return ids.get(s);});}
+ return cls;}
+// Stereocentre candidates: atoms with four neighbours that all belong to different classes (four different substituents). Indices into atoms.
+export function chiralCentres(atoms,bonds,orders=[]){const cls=atomClasses(atoms,bonds,orders),nb=atoms.map(()=>[]);bonds.forEach(([i,j])=>{nb[i].push(j);nb[j].push(i);});
+ return atoms.flatMap((_,i)=>nb[i].length===4&&new Set(nb[i].map(j=>cls[j])).size===4?[i]:[]);}
+// Distance from each atom of `moving` to the nearest atom of `fixed` with the same element (Infinity if there is none): the live "does it match?" test while a molecule is moved by hand.
+export function nearestSameElement(fixed,moving){const el=a=>a.element||a.el;return moving.map(m=>{let d=Infinity;for(const f of fixed)if(el(f)===el(m))d=Math.min(d,Math.hypot(f.x-m.x,f.y-m.y,f.z-m.z));return d;});}
+// After a best-fit superposition: for each atom of the mirror image (index j), its distance to the original atom it was matched with (mapping[i]=j).
+export function mappedDistances(original,fittedMirror,mapping){const out=Array(fittedMirror.length).fill(0);mapping.forEach((j,i)=>{const a=original[i],b=fittedMirror[j];out[j]=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);});return out;}
