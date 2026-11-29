@@ -27,4 +27,4 @@ let txt='';const fa=t=>t.split(/\r?\n/).filter(l=>!l.startsWith('>')).join('');$
 let o=`Score ${r.score} | alignment length ${r.length} | identical ${r.identical} (${r.identityPct.toFixed(1)}% of alignment columns) | coverage A ${(100*r.coverageA).toFixed(1)}%, B ${(100*r.coverageB).toFixed(1)}% | gaps ${r.gaps}\nParams: ${JSON.stringify(r.params)}\n\n`;
 for(let i=0;i<r.length;i+=60)o+=r.a.slice(i,i+60)+'\n'+[...r.a.slice(i,i+60)].map((c,k)=>c===r.b[i+k]?'|':' ').join('')+'\n'+r.b.slice(i,i+60)+'\n\n';
 txt=o+'Identity here is exact-match counting, not a matrix-based similarity score. Neither identity nor similarity alone establishes shared function.';$('#sout').textContent=txt}catch(e){$('#sout').textContent='Error: '+e.message}};$('#sdl').onclick=()=>txt?save('alignment.txt',txt):toast('Align first.')};
-$('#lb').onchange=()=>mol&&drawSel();
+

@@ -234,17 +234,16 @@ def _(pw):
     top0=pg.locator('#rshow').bounding_box()['y'];ok(pg.evaluate("(()=>{const a=document.querySelector('aside.r');a.scrollTop=0;const s=[...a.querySelectorAll('*')].filter(e=>e.scrollHeight>e.clientHeight+20&&getComputedStyle(e).overflowY!='visible');return s.length})()")>=1,'right panel has nothing to scroll at this height')
     pg.evaluate("[...document.querySelectorAll('aside.r, aside.r *')].forEach(e=>{if(e.scrollHeight>e.clientHeight+20&&getComputedStyle(e).overflowY!=='visible')e.scrollTop=9999})");pg.wait_for_timeout(100)
     bb=pg.locator('#rshow').bounding_box();ok(abs(bb['y']-top0)<1 and pg.locator('#rshow').is_visible(),f'panel toggle moved or scrolled out of view: top {bb["y"]:.0f} (was {top0:.0f})');pg._b.close()
-@case('35 Labels checkbox lives in the Analysis section (not in Analysis tools)')
+@case('35 Analysis section has Selected only and no Labels checkbox')
 def _(pw):
-    pg=new_page(pw);ok(pg.evaluate("document.querySelector('#lb').closest('details').querySelector('summary').textContent.trim()")=='Analysis','Labels not under Analysis');ok(pg.evaluate("!!document.querySelector('#so')"),'Selected only missing');pg._b.close()
-@case('36 labels show atom names, not ids: element symbols for generated molecules, real names + residue for proteins')
+    pg=new_page(pw);ok(pg.evaluate("!document.querySelector('#lb')"),'Labels checkbox should be gone');ok(pg.evaluate("document.querySelector('#so').closest('details').querySelector('summary').textContent.trim()")=='Analysis','Selected only not under Analysis');pg._b.close()
+@case('36 selected atoms are tagged element+number (C3), up to 12 of them; larger selections get no tag clutter; element labels stay on the spheres')
 def _(pw):
-    pg=new_page(pw);sel_mol(pg,'water','Water');pg.check('#hh');pg.click('#sall');pg.check('#lb');pg.wait_for_function("!document.querySelector('#lbl .lab.selx')",timeout=4000);L=labels(pg,3);ok(sorted(x['t'] for x in L)==['H','H','O'],'water labels '+str([x['t'] for x in L]))
-    sel_mol(pg,'pep_alpha');pg.click('#sall');pg.check('#lb');pg.wait_for_function("!document.querySelector('#lbl .lab.selx')",timeout=4000);L=labels(pg,5);ok(all(re.fullmatch(r'(N|CA|C|O|CB|OXT|H|HA|HB[123]|H[12]|HXT) ALA\d+:A',x['t']) for x in L),'protein label format: '+str([x['t'] for x in L][:6]));pg._b.close()
-@case('37 many atoms + Labels: labels are decluttered (no overlaps, capped) and stay readable')
+    pg=new_page(pw);sel_mol(pg,'water','Water');pg.check('#hh');pg.click('#sall');pg.wait_for_function("document.querySelectorAll('#lbl .lab.selx').length===3",timeout=4000);T=pg.evaluate("[...document.querySelectorAll('#lbl .lab.selx')].map(d=>d.textContent).sort()");ok(T==['H2','H3','O1'],'water selected tags '+str(T))
+    sel_mol(pg,'pep_alpha');pg.click('#sall');pg.wait_for_timeout(300);ok(pg.evaluate("[...document.querySelectorAll('#lbl .lab.selx')].filter(d=>d.style.display!=='none').length")==0,'60 selected atoms: no tags');pg.wait_for_function("document.querySelectorAll('#elb .el').length>0",timeout=4000);ok(len(pg.evaluate("Array.from(document.querySelectorAll('#elb .el')).filter(d=>d.style.opacity!=='0').map(d=>d.textContent)"))>0,'element labels still drawn');pg._b.close()
+@case('37 many atoms selected: element labels stay capped and there are no selected-atom tags')
 def _(pw):
-    pg=new_page(pw);sel_mol(pg,'pep_alpha');pg.click('#sall');pg.check('#lb');L=labels(pg,5);ok(len(L)<=80,'too many labels %d'%len(L));ok(not overlaps(L),'overlapping labels: '+str(overlaps(L)[:3]))
-    ok(len(L)<60,'with 60 selected atoms the pile must be thinned (got %d of 60)'%len(L));pg._b.close()
+    pg=new_page(pw);sel_mol(pg,'pep_alpha');pg.click('#sall');pg.wait_for_function("document.querySelectorAll('#elb .el').length>0",timeout=4000);E=pg.evaluate("Array.from(document.querySelectorAll('#elb .el')).filter(d=>d.style.opacity!=='0').map(d=>d.textContent)");ok(0<len(E)<=250,'element labels are capped: %d'%len(E));ok(pg.evaluate("[...document.querySelectorAll('#lbl .lab.selx')].filter(d=>d.style.display!=='none').length")==0,'no selected-atom tags for 61 atoms');pg._b.close()
 @case('38 ligand contacts get labels (residue + distance, ligand) and Clear removes them, the highlights and the results')
 def _(pw):
     pg=new_page(pw);imp(pg,'ligand_complex.pdb');sec(pg,'Ligand contacts');pg.select_option('#lig','A:101');pg.click('#rc');L=labels(pg,2);C=[x for x in L if 'contact' in x['c']]
@@ -499,6 +498,26 @@ def _(pw):
     ok(pg.evaluate("!!document.querySelector('#elt svg circle')") and pg.evaluate("!document.querySelector('#elt svg path').getAttribute('d').startsWith('M4 18')"),'element labels button has the tag icon')
     pg.click('#inf');pg.wait_for_selector('#infomodal',state='visible');t=pg.inner_text('#infomodal');a=t.index('Nathalie Hayeck');b=t.index('Ali Yassin');c=t.index('Sana Bitar')
     ok(a<b<c and 'Assistant Professor Ali Yassin' in t and 'Physical Sciences Department' in t[b:c],'Info: Ali Yassin is listed under Nathalie Hayeck: '+t[a:c][:260].replace('\n',' | '));pg._b.close()
+
+@case('70 Select mode (button / S key): a plain drag draws the box, Alt removes, S rotates again; easy deselect: click empty space, Esc, card x; the old Labels checkbox is gone')
+def _(pw):
+    pg=new_page(pw,panel=False);sel_mol(pg,'pep_alpha');pg.wait_for_timeout(300);bb=pg.locator('#vp canvas').first.bounding_box()
+    x0,y0,x1,y1=bb['x']+20,bb['y']+70,bb['x']+bb['width']-20,bb['y']+bb['height']-20;n=pg.evaluate("vis.length")
+    drag=lambda alt=False:(pg.keyboard.down('Alt') if alt else None,pg.mouse.move(x0,y0),pg.mouse.down(),pg.mouse.move(x1,y1,steps=6),pg.mouse.up(),pg.keyboard.up('Alt') if alt else None,pg.wait_for_timeout(120))
+    ok(pg.is_visible('#bxs') and pg.get_attribute('#bxs','aria-pressed')=='false','select-mode button visible, off')
+    drag();ok(pg.evaluate("sel.length")==0,'plain drag rotates, selects nothing, while Select mode is off')
+    pg.click('#bxs');ok(pg.get_attribute('#bxs','aria-pressed')=='true' and pg.evaluate("document.querySelector('#vp canvas').style.cursor")=='crosshair','Select mode on: crosshair cursor')
+    drag();ok(pg.evaluate("sel.length")==n,'plain drag in Select mode adds every atom in the box: %s of %s'%(pg.evaluate("sel.length"),n));ok(pg.evaluate("ctl.enabled")==True and not pg.is_visible('#mq'),'box gone, controls restored')
+    drag(alt=True);ok(pg.evaluate("sel.length")==0,'Alt + drag removes them')
+    drag();pg.mouse.click(bb['x']+bb['width']/2,bb['y']+bb['height']/2);ok(pg.evaluate("sel.length")==0,'clicking empty space clears the selection (Select mode)')
+    pg.keyboard.press('s');ok(pg.get_attribute('#bxs','aria-pressed')=='false' and pg.evaluate("document.querySelector('#vp canvas').style.cursor")=='','S turns Select mode off')
+    drag(alt=False);pg.keyboard.down('Shift');pg.mouse.move(x0,y0);pg.mouse.down();pg.mouse.move(x1,y1,steps=5);pg.mouse.up();pg.keyboard.up('Shift');ok(pg.evaluate("sel.length")==n,'Shift + drag still works with Select mode off')
+    pg.mouse.click(bb['x']+bb['width']/2,bb['y']+bb['height']/2);ok(pg.evaluate("sel.length")==0,'clicking empty space clears the selection (normal mode)')
+    pg.keyboard.press('s');drag();ok(pg.evaluate("sel.length")==n,'selected again');pg.keyboard.press('Escape');ok(pg.evaluate("sel.length")==0 and pg.get_attribute('#bxs','aria-pressed')=='true','Esc clears the selection first (Select mode stays on)')
+    pg.keyboard.press('Escape');ok(pg.get_attribute('#bxs','aria-pressed')=='false','a second Esc leaves Select mode')
+    pg.evaluate("()=>{sel=[0,1];refreshSel()}");pg.click('#sc .scx');ok(pg.evaluate("sel.length")==0,'the card x clears the selection')
+    ok(pg.evaluate("!document.querySelector('#lb')") and pg.evaluate("!!document.querySelector('#so')"),'the Labels checkbox is gone; Selected only stays under Analysis')
+    pg.evaluate("()=>{sel=[0,1,2];refreshSel()}");pg.wait_for_timeout(150);ok(pg.evaluate("lbItems.filter(x=>x.cls==='selx').map(x=>x.text).join()")=='N1,C2,C3' or pg.evaluate("lbItems.filter(x=>x.cls==='selx').length")==3,'selected atoms are tagged with element + number');pg.evaluate("()=>{sel=mol.atoms.map((a,i)=>i).slice(0,20);refreshSel()}");ok(pg.evaluate("lbItems.filter(x=>x.cls==='selx').length")==0,'no tag clutter above 12 selected atoms');pg._b.close()
 
 @case('58 sessions saved with the removed styles still load: stick/wireframe/space-filling become Ball and stick, backbone/tube become Chains')
 def _(pw):
