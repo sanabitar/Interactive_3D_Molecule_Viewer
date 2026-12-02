@@ -1,7 +1,7 @@
 // js/ui/header.js: Header controls: the INFO card, fullscreen, and the Dark/Light Mode button.
 // ---------- header: info, fullscreen, theme button ----------
 const IM=$('#infomodal'),imOpen=o=>{IM.classList.toggle('open',o);if(o)$('#imx').focus();else $('#inf').focus()};
-$('#inf').onclick=()=>imOpen(true);$('#imx').onclick=()=>imOpen(false);IM.onclick=e=>{if(e.target===IM)imOpen(false)};
+$('#inf').onclick=()=>imOpen(true);$('#imx').onclick=()=>imOpen(false);let imDown=false;IM.addEventListener('pointerdown',e=>{imDown=e.target===IM});IM.onclick=e=>{if(imDown&&e.target===IM)imOpen(false);imDown=false};
 const FS_IN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>',FS_OUT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/></svg>';
 const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
 async function toggleFS(){try{const d=document.documentElement;if(fsEl()){await(document.exitFullscreen||document.webkitExitFullscreen).call(document)}else{const rq=d.requestFullscreen||d.webkitRequestFullscreen;if(!rq)throw Error('unsupported');await rq.call(d)}}catch(e){toast('Fullscreen is not available in this embedded view. Open the page in its own browser tab to use it.',6000)}}
